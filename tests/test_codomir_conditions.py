@@ -17,7 +17,8 @@ MANIFEST = json.loads((BOX_MAP.parent / 'codomir_conditions.json').read_text(enc
 
 def test_conditions_manifest_matches_public_exports():
     exports = ast.parse((BOX_MAP.parents[2] / 'src/codomir/maps/conditions.py').read_text(encoding='utf-8'))
-    numbers = [entry['number'] for entry in MANIFEST]
+    from tests.targets_validator import load_manifest
+    numbers = [entry['number'] for entry in MANIFEST + load_manifest('conditions')]
     assert len(numbers) == len(set(numbers)), 'Duplicate map number'
     public = {int(target.id[3:]) for node in exports.body if isinstance(node, ast.Assign)
               for target in node.targets if isinstance(target, ast.Name)

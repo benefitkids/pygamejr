@@ -1,11 +1,43 @@
 """Colored map loading, scene state and completion lifecycle."""
 from copy import deepcopy
 from pathlib import Path
+import json
 import xml.etree.ElementTree as ET
 
 import pytest
 
 from tests.test_codomir import _run
+from tests.targets_validator import ROOT, load_manifest
+
+
+AUTHORED_TARGETS = load_manifest('conditions') + load_manifest('sokoban')
+
+
+def test_target_manifests_and_public_exports_match_exactly():
+    import ast
+    for series in ('conditions', 'sokoban'):
+        module = ROOT / f'src/codomir/maps/{series}.py'
+        tree = ast.parse(module.read_text(encoding='utf-8')) if module.exists() else ast.Module(body=[], type_ignores=[])
+        public = {int(target.id[3:]) for node in tree.body if isinstance(node, ast.Assign)
+                  for target in node.targets if isinstance(target, ast.Name)
+                  and target.id.startswith('map') and target.id[3:].isdigit()}
+        numbers = {entry['number'] for entry in load_manifest(series)}
+        if series == 'conditions':
+            legacy = json.loads((ROOT / 'tests/fixtures/codomir_conditions.json').read_text(encoding='utf-8'))['maps']
+            numbers |= {entry['number'] for entry in legacy}
+        assert public == numbers, f'{series}: every export needs the correct manifest contract'
+
+
+@pytest.mark.parametrize('entry', AUTHORED_TARGETS,
+                         ids=lambda entry: f"{entry['series']}_map{entry['number']}")
+def test_target_map_acceptance(entry, tmp_path):
+    from tests.targets_validator import validate_entry, validate_source, run_engine
+    from tests.targets_tmx import validate_tmx
+    source = (ROOT / entry['demo']).read_text(encoding='utf-8')
+    validate_entry(entry)  # The manifest reference must work independently of the demo.
+    validate_source(source, entry['series'], entry['number'], require_demo=True)
+    validate_tmx(entry, ROOT / entry['tmx'])
+    run_engine(entry, source, ROOT / entry['tmx'], tmp_path)
 
 
 TARGET_MAP = Path(__file__).parent / 'fixtures/codomir_targets.tmx'
