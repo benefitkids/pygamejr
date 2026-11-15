@@ -105,6 +105,153 @@ LAYOUT = {str(path)!r}
 ''' + source)
 
 
+@pytest.mark.parametrize(('color', 'muted_id', 'bright_id'), [
+    ('brown', 14, 1), ('red', 15, 2), ('blue', 16, 3),
+    ('green', 17, 4), ('gray', 18, 5),
+])
+def test_box_pixels_follow_matching_target_and_reset(tmp_path, color, muted_id, bright_id):
+    other = 'red' if color == 'brown' else 'brown'
+    path = target_layout(tmp_path, {(2, 3): color, (6, 5): other},
+                         {(2, 3): color, (3, 3): other})
+    sheet = TILESET.parent / '../kenney_sokoban/Tilesheet/sokoban_tilesheet.png'
+    check_layout(path, f'''
+import pygame
+sheet = pygame.image.load({str(sheet.resolve())!r}).convert_alpha()
+def pixels(image):
+    return pygame.image.tobytes(image, 'RGBA')
+def tile(local_id):
+    return sheet.subsurface(((local_id % 13) * 64, (local_id // 13) * 64, 64, 64))
+bright, muted = tile({bright_id}), tile({muted_id})
+assert pixels(bright) != pixels(muted)
+set_map(LAYOUT)
+scene = quest.quest_scene
+targets = tuple(scene.get_sprite_list('targets'))
+box = scene.box_sprites[(2, 3)]
+assert pixels(box.image) == pixels(bright), 'Matching box must be bright on load'
+assert not quest.tilemap.tmxdata.layernames['walls'].data[0][0]
+assert all(not gid for _, _, gid in quest.tilemap.tmxdata.layernames['walls'])
+assert not player.is_finished
+player.push()  # Bright box stays movable; wrong-color goal must remain dim.
+assert scene.box_sprites[(3, 3)] is box
+assert scene.box_colors[(3, 3)] == {color!r}
+assert pixels(box.image) == pixels(muted)
+assert box.rect.topleft == (192, 192) and box.rect.size == (64, 64)
+assert pixels(box._original_image) == pixels(muted)
+assert box.mask.count() == pygame.mask.from_surface(muted).count()
+player.set_position_by_tile(4, 3)
+player.turn_left()
+player.turn_left()
+player.push()
+assert scene.box_sprites[(2, 3)] is box
+assert pixels(box.image) == pixels(bright)
+assert box.rect.topleft == (128, 192) and box.rect.size == (64, 64)
+assert pixels(box._original_image) == pixels(bright)
+assert not player.is_finished
+player.reset()
+assert pixels(scene.box_sprites[(2, 3)].image) == pixels(bright)
+assert len(scene.get_sprite_list('boxes')) == 2
+assert tuple(scene.get_sprite_list('targets')) == targets
+old_scene = scene
+old_boxes = tuple(scene.box_sprites.values())
+set_map(LAYOUT)
+scene = quest.quest_scene
+assert pixels(scene.box_sprites[(2, 3)].image) == pixels(bright)
+assert len(scene.get_sprite_list('boxes')) == 2
+assert len(scene.get_sprite_list('targets')) == 2
+assert all(not sprite.groups() for sprite in old_boxes)
+set_map(maps.conditions.map1)
+legacy = quest.quest_scene.box_sprites[(1, 3)]
+assert pixels(legacy.image) == pixels(tile(14))
+player.push()
+assert pixels(legacy.image) == pixels(tile(14))
+player.push()
+assert player.is_win
+''')
+
+
+def test_uncovered_target_is_rendered_after_box_and_hero_leave(tmp_path):
+    path = target_layout(tmp_path, {(2, 3): 'red', (6, 5): 'blue'},
+                         {(2, 3): 'red', (6, 6): 'blue'})
+    check_layout(path, '''
+import pygame
+set_map(LAYOUT)
+scene = quest.quest_scene
+targets = tuple(scene.get_sprite_list('targets'))
+target = next(sprite for sprite in targets if sprite.rect.topleft == (128, 192))
+def pixels(image):
+    return pygame.image.tobytes(image, 'RGBA')
+background = next(sprite for sprite in scene.get_sprite_list('background')
+                  if sprite.rect.topleft == (128, 192))
+expected = background.image.copy()
+expected.blit(target.image, (0, 0))
+before = pixels(pygamejr.screen.subsurface((128, 192, 64, 64)))
+player.push()  # The hero now covers the target, and the box has moved off it.
+assert scene.box_positions == {(3, 3), (6, 5)}
+player.turn_left()
+player.move_forward()
+pygamejr.next_frame()
+assert pixels(pygamejr.screen.subsurface((128, 192, 64, 64))) == pixels(expected)
+assert before != pixels(expected)
+assert tuple(scene.get_sprite_list('targets')) == targets
+assert set(scene.get_sprite_list('boxes')) == set(scene.box_sprites.values())
+assert len(scene.get_sprite_list('boxes')) == 2
+''')
+
+
+@pytest.mark.parametrize(('flag', 'horizontal', 'vertical'), [
+    (0x80000000, True, False), (0x40000000, False, True),
+])
+def test_bright_texture_preserves_authored_box_flip(tmp_path, flag, horizontal, vertical):
+    path = target_layout(tmp_path, {(2, 3): 'red', (6, 5): 'blue'},
+                         {(2, 3): 'red', (6, 6): 'blue'})
+    root = ET.parse(path)
+    put(root.getroot(), 'boxes', 26, 116 | flag)
+    root.write(path)
+    sheet = TILESET.parent / '../kenney_sokoban/Tilesheet/sokoban_tilesheet.png'
+    check_layout(path, f'''
+import pygame
+sheet = pygame.image.load({str(sheet.resolve())!r}).convert_alpha()
+def pixels(image):
+    return pygame.image.tobytes(image, 'RGBA')
+def expected(local_id):
+    tile = sheet.subsurface(((local_id % 13) * 64, (local_id // 13) * 64, 64, 64))
+    return pygame.transform.flip(tile, {horizontal}, {vertical})
+set_map(LAYOUT)
+box = quest.quest_scene.box_sprites[(2, 3)]
+assert pixels(box.image) == pixels(expected(2))
+player.push()
+assert pixels(box.image) == pixels(expected(15))
+player.reset()
+assert pixels(quest.quest_scene.box_sprites[(2, 3)].image) == pixels(expected(2))
+''')
+
+
+@pytest.mark.parametrize('starts_matched', [False, True])
+def test_push_displays_new_box_texture_before_returning(tmp_path, starts_matched):
+    goal = (2, 3) if starts_matched else (3, 3)
+    path = target_layout(tmp_path, {(2, 3): 'red', (6, 5): 'blue'},
+                         {goal: 'red', (6, 6): 'blue'})
+    sheet = TILESET.parent / '../kenney_sokoban/Tilesheet/sokoban_tilesheet.png'
+    check_layout(path, f'''
+import pygame
+sheet = pygame.image.load({str(sheet.resolve())!r}).convert_alpha()
+set_map(LAYOUT)
+player.push()
+assert not player.is_finished
+local_id = {15 if starts_matched else 2}
+box_image = sheet.subsurface(((local_id % 13) * 64, (local_id // 13) * 64, 64, 64))
+scene = quest.quest_scene
+background = next(sprite for sprite in scene.get_sprite_list('background')
+                  if sprite.rect.topleft == (192, 192))
+expected = background.image.copy()
+for target in scene.get_sprite_list('targets'):
+    if target.rect.topleft == (192, 192):
+        expected.blit(target.image, (0, 0))
+expected.blit(box_image, (0, 0))
+assert pygame.image.tobytes(pygamejr.screen.subsurface((192, 192, 64, 64)), 'RGBA') == pygame.image.tobytes(expected, 'RGBA')
+''')
+
+
 @pytest.mark.parametrize('color', ['brown', 'red', 'blue', 'green', 'gray'])
 def test_last_push_completes_after_sprites_and_positions_agree(tmp_path, color):
     path = target_layout(tmp_path, {(2, 3): color}, {(3, 3): color})
@@ -295,6 +442,7 @@ assert not player.is_finished and scene is not quest.quest_scene
     'box_wall', 'target_wall', 'no_targets', 'color_counts', 'win',
     'box_in_background', 'target_in_objects', 'wrong_box', 'wrong_target',
     'objective', 'bad_character', 'unknown_color', 'missing_color',
+    'missing_bright', 'invalid_bright',
 ])
 def test_invalid_maps_preserve_active_state(tmp_path, mutation):
     root = ET.parse(TARGET_MAP).getroot()
@@ -323,10 +471,15 @@ def test_invalid_maps_preserve_active_state(tmp_path, mutation):
     elif mutation == 'wrong_target': put(root, 'targets', 25, 189)
     elif mutation == 'objective': root.find("properties/property[@name='objective']").set('value', 'typo')
     elif mutation == 'bad_character': root.find("properties/property[@name='character_right']").set('value', 'oops')
-    elif mutation in ('unknown_color', 'missing_color'):
+    elif mutation in ('unknown_color', 'missing_color', 'missing_bright', 'invalid_bright'):
         ts = ET.parse(TILESET)
-        prop = ts.find("tile[@id='14']/properties/property[@name='color']")
-        prop.set('value', 'purple' if mutation == 'unknown_color' else '')
+        props = ts.find("tile[@id='14']/properties")
+        if mutation == 'missing_bright':
+            props.remove(props.find("property[@name='bright_tile']"))
+        elif mutation == 'invalid_bright':
+            props.find("property[@name='bright_tile']").set('value', '104')
+        else:
+            props.find("property[@name='color']").set('value', 'purple' if mutation == 'unknown_color' else '')
         ts.find('image').set('source', str((TILESET.parent / '../kenney_sokoban/Tilesheet/sokoban_tilesheet.png').resolve()))
         path = tmp_path / 'invalid.tsx'
         ts.write(path)

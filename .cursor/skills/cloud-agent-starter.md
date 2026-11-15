@@ -170,6 +170,8 @@ Typical changes: `Player` movement, win/lose logic, `set_map`, character animati
 
 For an already solved custom target map, register `player.on_complete` before
 `set_map()`: completion happens during that call and again on each `reset()`.
+PyTMX may omit unused tile images. Load bright Box textures by local tile ID
+from their owning tileset rather than relying on a loaded GID.
 
 The `player` singleton is created on import. Movement methods (`move_forward`, `turn_left`, `turn_right`) **block** while the tile animation runs (60 frames per tile). Always run headless with `SDL_VIDEODRIVER=dummy` so the animation does not require a display.
 

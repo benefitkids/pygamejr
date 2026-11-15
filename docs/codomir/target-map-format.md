@@ -1,8 +1,7 @@
 # Colored target map format
 
 The loader supports a separate TMX schema for colored boxes and targets.
-Matching-target brightness, colored sensors and public puzzle series are
-separate additions tracked in
+Colored sensors and public puzzle series are separate additions tracked in
 [the Linear project](https://linear.app/codomir/project/pygamejr-08f0929fa267/overview).
 Existing maps without an `objective` property retain their hero-to-coin rules.
 
@@ -27,7 +26,9 @@ than comparing GIDs to these numbers.
 | gray | 18 | 5 | 44 |
 
 Box tiles have `type="Box"`, a string `color` property and an integer
-`bright_tile` property identifying the local bright image for future rendering.
+`bright_tile` property identifying the local bright image. This must be an
+integer within the owning tileset's tile count. Both textures are prepared
+before map activation, even when the bright tile is unused by static layers.
 Target tiles have `type="Target"` and `color`. Spawn tiles use `type="Spawn"`.
 
 The `objects` layer contains exactly one Spawn and no other occupied tiles.
@@ -46,6 +47,21 @@ The puzzle completes when every box occupies a target of the same color and
 every target is filled. Standing on a target or filling it with another color
 does not complete it. Boxes on matching targets remain movable until the whole
 puzzle is solved; pushing one away makes that target incomplete again.
+
+Boxes are bright on a matching target and muted everywhere else, including on
+another color's target. Moving a box updates and draws its texture after the move
+settles, before returning or running win animation and callbacks. Both textures
+preserve the box tile's authored flips. Reset and map replacement apply the same rule
+to starting boxes. Brightness changes only the texture; a bright box remains a
+movable Box. Targets remain in their static layer beneath boxes and the hero,
+so leaving a target reveals it again. Legacy maps keep their original textures.
+
+The frames below show five matching colors, red moved off its target, and red
+returned. An extra brown box keeps the puzzle unfinished during these moves.
+
+![Five bright boxes on matching targets](images/targets-bright.png)
+![Red becomes muted and its target is revealed](images/targets-muted.png)
+![Red becomes bright again after returning](images/targets-returned.png)
 
 After the final push, positions and sprites settle before the win animation and
 `player.on_complete(True)`. The callback fires once per run. Further movement

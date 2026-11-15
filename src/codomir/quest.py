@@ -229,6 +229,7 @@ class QuestScene(pygamejr.Scene):
         })
         self.box_sprites = {}
         self._tilemap = tilemap
+        self._box_images = self._load_box_images()
         # Temporarily set this scene as current so that ImageSprite
         # objects created inside get_layer_sprites() auto-add here.
         previous_scene = pygamejr.get_current_scene()
@@ -265,17 +266,51 @@ class QuestScene(pygamejr.Scene):
             sprite.kill()
         self.box_sprites.clear()
 
+    def _load_box_images(self):
+        """Prepare both textures, including bright tiles absent from TMX layers."""
+        data = self._tilemap.tmxdata
+        images = {}
+        for _, _, gid in self._initial_boxes:
+            if gid in images:
+                continue
+            muted = data.get_tile_image_by_gid(gid)
+            bright = muted
+            if self.objective == 'boxes_on_targets':
+                tileset = data.get_tileset_from_gid(gid)
+                local_id = data.tile_properties[gid].get('bright_tile')
+                if type(local_id) is not int or not 0 <= local_id < tileset.tilecount:
+                    raise ValueError('Box bright_tile must be a valid local tile ID')
+                path = os.path.join(os.path.dirname(data.filename), tileset.source)
+                loader = pygame_image_loader(path, getattr(tileset, 'trans', None), tileset=tileset)
+                rect = (
+                    tileset.margin + (local_id % tileset.columns) * (tileset.tilewidth + tileset.spacing),
+                    tileset.margin + (local_id // tileset.columns) * (tileset.tileheight + tileset.spacing),
+                    tileset.tilewidth, tileset.tileheight,
+                )
+                flags = next(flags for mapped_gid, flags in data.gidmap[data.tiledgidmap[gid]]
+                             if mapped_gid == gid)
+                bright = loader(rect, flags)
+            images[gid] = (muted, bright)
+        return images
+
+    def _update_box_image(self, position, sprite):
+        if self.objective == 'boxes_on_targets':
+            matching = self.targets.get(position) == sprite.box_color
+            sprite.set_image(image=sprite._box_images[matching], crop_alpha=False)
+
     def _reset_boxes(self):
         self._clear_boxes()
         for x, y, gid in self._initial_boxes:
             sprite = pygamejr.ImageSprite(
-                image=self._tilemap.tmxdata.get_tile_image_by_gid(gid),
+                image=self._box_images[gid][0],
                 crop_alpha=False,
                 scene=self,
             )
             self.remove(sprite)
             sprite.box_color = self.initial_box_colors[(x, y)]
+            sprite._box_images = self._box_images[gid]
             sprite.rect.topleft = (x * TILE_SIZE, y * TILE_SIZE)
+            self._update_box_image((x, y), sprite)
             self.get_sprite_list('boxes').add(sprite)
             self.box_sprites[(x, y)] = sprite
 
@@ -286,6 +321,7 @@ class QuestScene(pygamejr.Scene):
         sprite = self.box_sprites.pop(source)
         sprite.rect.topleft = (destination[0] * TILE_SIZE, destination[1] * TILE_SIZE)
         self.box_sprites[destination] = sprite
+        self._update_box_image(destination, sprite)
 
     def draw(self, draw_rect=False):
         # Draw tilemap layers first, then player (DEFAULT_LAYER) on top.
@@ -485,6 +521,8 @@ class Player(BaseSprite):
         self.set_position_by_tile(tile_x, tile_y)
         if box is not None:
             quest_scene._move_box(box_source, (box_source[0] + dx, box_source[1] + dy))
+            if quest_scene.objective == 'boxes_on_targets':
+                pygamejr.next_frame()
 
         self._check_win()
 
