@@ -142,20 +142,23 @@ def test_engine_traces_match_model_on_synthetic_variants(tmp_path):
     assert traces[1][0]['value'] is False
 
 
-def test_cli_exports_only_boxes_with_external_tileset_paths(tmp_path):
+@pytest.mark.parametrize('variant_name', ['main', 'near', 'far'])
+def test_cli_exports_only_boxes_with_external_tileset_paths(tmp_path, variant_name):
     from tests.targets_validator import ROOT
     record = entry()
+    record['base_variant'] = 'near'
     record['tmx'] = str(synthetic_map(tmp_path, record))
     manifest = tmp_path / 'manifest.json'
     manifest.write_text(json.dumps({'maps': [record]}), encoding='utf-8')
     output = tmp_path / 'teacher' / 'far.tmx'
     result = subprocess.run([sys.executable, '-m', 'tests.targets_validator',
-                             '--series', 'conditions', '--map', '11', '--variant', 'far',
+                             '--series', 'conditions', '--map', '11', '--variant', variant_name,
                              '--output', str(output), '--manifest', str(manifest)],
                             cwd=ROOT, capture_output=True, text=True)
     assert result.returncode == 0, result.stdout + result.stderr
     from tests.targets_tmx import validate_tmx
-    validate_tmx(dict(record, boxes=record['variants'][0]['boxes']), output)
+    expected = record['variants'][0]['boxes'] if variant_name == 'far' else record['boxes']
+    validate_tmx(dict(record, boxes=expected), output)
 
 
 def test_model_import_does_not_initialize_pygame():

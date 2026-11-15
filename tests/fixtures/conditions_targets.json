@@ -1,3 +1,42 @@
 {
-  "maps": []
+  "maps": [
+    {
+      "series": "conditions",
+      "number": 11,
+      "name": "Push or step",
+      "base_variant": "near",
+      "schema": [
+        "########",
+        "########",
+        "########",
+        "#>...###",
+        "########",
+        "########",
+        "########",
+        "########"
+      ],
+      "spawn": [1, 3],
+      "boxes": [{"position": [2, 3], "color": "brown"}],
+      "targets": [{"position": [4, 3], "color": "brown"}],
+      "solution": [
+        "if player.is_box_ahead():",
+        "    player.push()",
+        "else:",
+        "    player.move_forward()",
+        "player.push()"
+      ],
+      "variants": [
+        {
+          "name": "far",
+          "boxes": [{"position": [3, 3], "color": "brown"}],
+          "min_commands": 2,
+          "min_pushes": 1
+        }
+      ],
+      "min_commands": 2,
+      "min_pushes": 2,
+      "tmx": "src/codomir/resources/sokoban/conditions/map11.tmx",
+      "demo": "demo/codomir/conditions/map11.py"
+    }
+  ]
 }

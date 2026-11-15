@@ -302,8 +302,10 @@ def simulate(entry, tree):
 
 
 def layouts(entry):
-    yield 'main', entry
-    names = {'main'}
+    base_name = entry.get('base_variant', 'main')
+    assert isinstance(base_name, str) and base_name, 'Invalid base variant name'
+    yield base_name, entry
+    names = {base_name, 'main'}
     for variant in entry.get('variants', []):
         assert set(variant) <= {'name', 'boxes', 'min_commands', 'min_pushes'}, 'Variants may change only boxes'
         assert variant['name'] not in names, 'Duplicate variant name'
@@ -450,7 +452,8 @@ def main():
         entry = next((entry for entry in entries if entry['number'] == args.map), None)
         assert entry is not None, 'Map not yet authored in this manifest'
         validate_entry(entry)
-        selected = next((variant for name, variant in layouts(entry) if name == args.variant), None)
+        selected = entry if args.variant == 'main' else next(
+            (variant for name, variant in layouts(entry) if name == args.variant), None)
         assert selected is not None, 'Unknown variant'
         from tests.targets_tmx import write_variant
         args.output.parent.mkdir(parents=True, exist_ok=True)

@@ -26,6 +26,7 @@ Each record has these fields:
 | `solution` | Array of Python lines forming the solving body |
 | `tmx`, `demo` | Repository-relative paths to the authored map and public script |
 | `variants` | Conditions only: additional records with a unique `name` and `boxes` |
+| `base_variant` | Optional name of the base layout, such as `near`; defaults to `main` |
 | `min_commands` | Optional exact minimum counting walks, turns and pushes |
 | `min_pushes` | Optional exact minimum counting pushes alone |
 
@@ -33,7 +34,8 @@ Colors are `brown`, `red`, `blue`, `green`, `gray`. Goals are separate from the
 geometry and may lie under Spawn or boxes of any color. Box/Target color counts
 must match; neither may overlap walls, and boxes may not overlap Spawn.
 
-`main` names the base layout. A variant replaces only boxes: targets, geometry,
+`base_variant` names the base layout; `main` is always its CLI alias.
+A variant replaces only boxes: targets, geometry,
 Spawn and the solving program remain fixed. Variant records may include their
 own `min_commands` and `min_pushes`; base minima describe only the base layout.
 No comparison between conditional and linear source length is required.
@@ -75,7 +77,7 @@ Reset is checked after each real replay. Public scripts must select the exact
 
 ## Exporting a teacher variant
 
-From the repository root, once map 11 has an authored manifest record:
+From the repository root, export map 11's `near` or `far` layout:
 
 ```powershell
 .venv/Scripts/python.exe -m tests.targets_validator --series conditions --map 11 --variant far --output artifacts/map11-far.tmx

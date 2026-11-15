@@ -13,6 +13,73 @@ from tests.targets_validator import ROOT, load_manifest
 AUTHORED_TARGETS = load_manifest('conditions') + load_manifest('sokoban')
 
 
+@pytest.mark.parametrize('variant', ['near', 'far'])
+def test_conditions_map11_exact_demo_and_reset(tmp_path, variant):
+    from tests.targets_tmx import write_variant
+    records = load_manifest('conditions')
+    record = next((entry for entry in records if entry['number'] == 11), None)
+    assert record is not None, 'Map 11 requires an authored manifest entry'
+    boxes = record['boxes'] if variant == 'near' else next(
+        item['boxes'] for item in record['variants'] if item['name'] == variant)
+    path = write_variant(record, ROOT / record['tmx'], tmp_path / f'{variant}.tmx', boxes=boxes)
+    check(f'''
+import runpy
+import pygame
+import pygamejr
+import pygamejr.base as base
+from types import SimpleNamespace
+import codomir
+import codomir.quest as quest
+base.clock = SimpleNamespace(tick=lambda fps: 16)
+real_set_map = codomir.set_map
+def select(path):
+    assert path == maps.conditions.map11
+    real_set_map({str(path)!r})
+codomir.set_map = select
+codomir.wait_quit = lambda: None
+events, branches, commands = [], [], []
+player.on_complete = events.append
+sensor = player.is_box_ahead
+def read_box():
+    value = sensor()
+    branches.append(value)
+    return value
+player.is_box_ahead = read_box
+def guarded(name, original):
+    def run():
+        assert not player.is_finished, 'Command after Win'
+        commands.append(name)
+        original()
+    return run
+for name in ('push', 'move_forward'):
+    setattr(player, name, guarded(name, getattr(player, name)))
+sheet = pygame.image.load(
+    {str(ROOT / 'src/codomir/resources/kenney_sokoban/Tilesheet/sokoban_tilesheet.png')!r}).convert_alpha()
+def pixels(image):
+    return pygame.image.tobytes(image, 'RGBA')
+muted = pixels(sheet.subsurface((64, 64, 64, 64)))
+bright = pixels(sheet.subsurface((64, 0, 64, 64)))
+for attempt in range(2):
+    commands.clear()
+    runpy.run_path({str(ROOT / 'demo/codomir/conditions/map11.py')!r})
+    assert events == [True] * (attempt + 1)
+    assert player.is_win and not player.is_game_over
+    assert commands == {['push', 'push'] if variant == 'near' else ['move_forward', 'push']!r}
+    assert branches == [{variant == 'near'!r}] * (attempt + 1)
+    scene = quest.quest_scene
+    assert scene.box_colors == {{(4, 3): 'brown'}}
+    assert (player._tile_x, player._tile_y) == (3, 3)
+    assert pixels(scene.box_sprites[(4, 3)].image) == bright
+    player.reset()
+    assert not player.is_finished and not player.is_win and not player.is_game_over
+    assert player._direction == quest.Direction.RIGHT
+    assert (player._tile_x, player._tile_y) == (1, 3)
+    assert scene.box_colors == {{({2 if variant == 'near' else 3}, 3): 'brown'}}
+    assert len(scene.get_sprite_list('boxes')) == len(scene.get_sprite_list('targets')) == 1
+    assert pixels(next(iter(scene.box_sprites.values())).image) == muted
+''')
+
+
 def test_target_manifests_and_public_exports_match_exactly():
     import ast
     for series in ('conditions', 'sokoban'):
