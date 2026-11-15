@@ -446,12 +446,25 @@ class Player(BaseSprite):
             Direction.LEFT: (-1, 0),
         }[self._direction]
 
-    def is_box_ahead(self) -> bool:
-        """Read whether the adjacent cell contains a box, even after completion."""
+    def is_box_ahead(self, color=None) -> bool:
+        """Read the adjacent box, optionally by color, even after completion."""
+        if color is not None and (not isinstance(color, str) or color not in BOX_COLORS):
+            raise ValueError(f'Unknown box color: {color!r}')
         dx, dy = self._direction_step()
         tile_x, tile_y = self._tile_x + dx, self._tile_y + dy
-        return (self._is_inside_map(tile_x, tile_y)
-                and (tile_x, tile_y) in quest_scene.box_positions)
+        if not self._is_inside_map(tile_x, tile_y):
+            return False
+        box = quest_scene.box_sprites.get((tile_x, tile_y))
+        return box is not None and (color is None or box.box_color == color)
+
+    def is_box_on_target_ahead(self) -> bool:
+        """Read whether the adjacent box matches its target, without moving it."""
+        dx, dy = self._direction_step()
+        position = (self._tile_x + dx, self._tile_y + dy)
+        if not self._is_inside_map(*position):
+            return False
+        box = quest_scene.box_sprites.get(position)
+        return box is not None and quest_scene.targets.get(position) == box.box_color
 
     def push(self) -> None:
         """Push one adjacent box, or lose without moving either participant."""

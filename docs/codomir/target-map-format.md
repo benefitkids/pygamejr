@@ -1,7 +1,7 @@
 # Colored target map format
 
 The loader supports a separate TMX schema for colored boxes and targets.
-Colored sensors and public puzzle series are separate additions tracked in
+Public puzzle series are tracked in
 [the Linear project](https://linear.app/codomir/project/pygamejr-08f0929fa267/overview).
 Existing maps without an `objective` property retain their hero-to-coin rules.
 
@@ -62,6 +62,27 @@ returned. An extra brown box keeps the puzzle unfinished during these moves.
 ![Five bright boxes on matching targets](images/targets-bright.png)
 ![Red becomes muted and its target is revealed](images/targets-muted.png)
 ![Red becomes bright again after returning](images/targets-returned.png)
+
+## Box sensors
+
+`player.is_box_ahead(color=None)` checks only the cell immediately ahead of the
+hero. Omitting `color` (or passing `None`) detects any box, preserving the old
+API. Passing `'brown'`, `'red'`, `'blue'`, `'green'` or `'gray'` detects only that
+color. Any other argument raises `ValueError`, even when the cell is empty.
+Legacy boxes without color metadata count as brown.
+
+`player.is_box_on_target_ahead()` returns `True` only when the adjacent box is
+on a target of the same color. An empty target, a box on another color's target,
+an empty cell, a wall or the map boundary returns `False`. Legacy maps without
+targets always return `False`.
+
+Both sensors are relative to the hero's direction and remain available after
+completion. They read current positions after pushes, resets and map switches;
+they do not move anything, change images, render frames or call callbacks.
+Neither sensor promises that a box can be pushed: a wall or another box behind
+it can still block the push.
+
+## Completion and reset
 
 After the final push, positions and sprites settle before the win animation and
 `player.on_complete(True)`. The callback fires once per run. Further movement
