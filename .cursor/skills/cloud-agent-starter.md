@@ -168,6 +168,9 @@ assert tm.get_layer_sprites("walls"), "walls layer missing"
 
 Typical changes: `Player` movement, win/lose logic, `set_map`, character animation.
 
+For an already solved custom target map, register `player.on_complete` before
+`set_map()`: completion happens during that call and again on each `reset()`.
+
 The `player` singleton is created on import. Movement methods (`move_forward`, `turn_left`, `turn_right`) **block** while the tile animation runs (60 frames per tile). Always run headless with `SDL_VIDEODRIVER=dummy` so the animation does not require a display.
 
 **Important:** `_animate_win` runs ~10 s of frames after a win and `_animate_game_over` runs a multi-second shake. For fast assertions, monkey-patch them to no-ops before triggering the end state:

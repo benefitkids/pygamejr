@@ -1,8 +1,8 @@
 # Colored target map format
 
 The loader supports a separate TMX schema for colored boxes and targets.
-This is an authoring foundation: automatic victory, matching-target brightness,
-colored sensors and public puzzle series are separate additions tracked in
+Matching-target brightness, colored sensors and public puzzle series are
+separate additions tracked in
 [the Linear project](https://linear.app/codomir/project/pygamejr-08f0929fa267/overview).
 Existing maps without an `objective` property retain their hero-to-coin rules.
 
@@ -41,6 +41,22 @@ Boxes cannot overlap Spawn or walls; targets and Spawn cannot overlap walls.
 `box_positions`, `box_colors` and `box_sprites` describe their current state.
 A moved box keeps its sprite identity and color. Reset restores the initial
 boxes without recreating or modifying the target layer.
+
+The puzzle completes when every box occupies a target of the same color and
+every target is filled. Standing on a target or filling it with another color
+does not complete it. Boxes on matching targets remain movable until the whole
+puzzle is solved; pushing one away makes that target incomplete again.
+
+After the final push, positions and sprites settle before the win animation and
+`player.on_complete(True)`. The callback fires once per run. Further movement
+commands do nothing after a win or loss. Invalid pushes and walks retain the
+existing loss rules and call `on_complete(False)` once.
+
+Reset restores the starting boxes, colors, images, player position and RIGHT
+direction and starts a new run. A custom map whose boxes already match all
+targets completes after its scene is installed and drawn, before `set_map()`
+returns. Resetting that map completes another run, so it calls the callback
+again. Set the callback before `set_map()` to observe a solved starting layout.
 
 `set_map()` prepares and validates a replacement before activating it, including
 the character images. A failed load preserves the active map, player state,

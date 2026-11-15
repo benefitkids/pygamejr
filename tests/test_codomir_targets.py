@@ -1,4 +1,4 @@
-"""Colored map loading and scene state; victory is covered separately."""
+"""Colored map loading, scene state and completion lifecycle."""
 from copy import deepcopy
 from pathlib import Path
 import xml.etree.ElementTree as ET
@@ -72,6 +72,221 @@ def put(root, name, index, gid):
     values = [int(v) for v in data.text.split(',')]
     values[index] = gid
     data.text = ','.join(map(str, values))
+
+
+def target_layout(tmp_path, boxes, targets, walls=()):
+    """Build a small authored layout on the same real tileset as the fixture."""
+    root = ET.parse(TARGET_MAP).getroot()
+    root.find('tileset').set('source', str(TILESET.resolve()))
+    for name in ('walls', 'objects', 'boxes', 'targets'):
+        root.find(f"layer[@name='{name}']/data").text = ','.join(['0'] * 64)
+    put(root, 'objects', 25, 140)  # Spawn (1, 3), RIGHT.
+    box_gids = {'brown': 115, 'red': 116, 'blue': 117, 'green': 118, 'gray': 119}
+    target_gids = {'brown': 141, 'red': 142, 'blue': 143, 'green': 144, 'gray': 145}
+    for (x, y), color in boxes.items():
+        put(root, 'boxes', y * 8 + x, box_gids[color])
+    for (x, y), color in targets.items():
+        put(root, 'targets', y * 8 + x, target_gids[color])
+    for x, y in walls:
+        put(root, 'walls', y * 8 + x, 102)
+    path = tmp_path / 'layout.tmx'
+    ET.ElementTree(root).write(path)
+    return path
+
+
+def check_layout(path, source):
+    check(f'''
+from types import SimpleNamespace
+import codomir.quest as quest
+import pygamejr
+import pygamejr.base as base
+base.clock = SimpleNamespace(tick=lambda fps: 16)
+LAYOUT = {str(path)!r}
+''' + source)
+
+
+@pytest.mark.parametrize('color', ['brown', 'red', 'blue', 'green', 'gray'])
+def test_last_push_completes_after_sprites_and_positions_agree(tmp_path, color):
+    path = target_layout(tmp_path, {(2, 3): color}, {(3, 3): color})
+    check_layout(path, f'''
+events = []
+def complete(won):
+    scene = quest.quest_scene
+    assert pygamejr.get_current_scene() is scene
+    assert player in scene.get_sprite_list('default')
+    assert player.is_finished and player.is_win and not player.is_game_over
+    assert scene.box_colors == {{(3, 3): {color!r}}}
+    assert scene.box_sprites[(3, 3)].rect.topleft == (192, 192)
+    assert (player._tile_x, player._tile_y) == (2, 3)
+    assert player.rect.topleft == (128, 192)
+    events.append(won)
+    player.push()
+    player.move_forward()
+player.on_complete = complete
+set_map(LAYOUT)
+assert events == [] and not player.is_finished
+box = quest.quest_scene.box_sprites[(2, 3)]
+player.push()
+assert quest.quest_scene.box_sprites[(3, 3)] is box
+assert events == [True]
+player.push()
+player.move_forward()
+assert events == [True]
+player.reset()
+assert not player.is_finished and not player.is_win and not player.is_game_over
+assert player._direction == quest.Direction.RIGHT
+assert quest.quest_scene.box_colors == {{(2, 3): {color!r}}}
+assert (player._tile_x, player._tile_y) == (1, 3)
+player.push()
+assert events == [True, True]
+''')
+
+
+def test_matching_box_can_leave_target_until_every_goal_matches(tmp_path):
+    path = target_layout(tmp_path, {(2, 3): 'red', (4, 5): 'brown'},
+                         {(2, 3): 'red', (5, 5): 'brown'})
+    check_layout(path, '''
+events = []
+player.on_complete = events.append
+set_map(LAYOUT)
+assert not player.is_finished  # One of two targets is already filled.
+scene = quest.quest_scene
+red = scene.box_sprites[(2, 3)]
+player.push()  # Remove red from its matching target.
+assert scene.box_sprites[(3, 3)] is red
+assert not player.is_finished and events == []
+player.set_position_by_tile(3, 5)
+player.push()  # Brown now matches, but red no longer does.
+assert scene.box_colors == {(3, 3): 'red', (5, 5): 'brown'}
+assert not player.is_finished and events == []
+player.set_position_by_tile(4, 3)
+player.turn_left()
+player.turn_left()
+player.push()  # Return red to finish the puzzle.
+assert scene.box_colors == {(2, 3): 'red', (5, 5): 'brown'}
+assert scene.box_sprites[(2, 3)] is red
+assert player.is_win and events == [True]
+player.reset()
+assert not player.is_finished
+assert scene.box_colors == {(2, 3): 'red', (4, 5): 'brown'}
+assert player._direction == quest.Direction.RIGHT
+assert events == [True]
+''')
+
+
+def test_wrong_colors_and_hero_on_target_do_not_complete(tmp_path):
+    path = target_layout(tmp_path, {(2, 3): 'red', (4, 3): 'brown'},
+                         {(2, 3): 'brown', (4, 3): 'red'})
+    check_layout(path, '''
+events = []
+player.on_complete = events.append
+set_map(LAYOUT)
+assert not player.is_finished  # All targets occupied, both colors wrong.
+player.push()  # Hero visits brown target; red moves off it.
+assert (player._tile_x, player._tile_y) == (2, 3)
+assert not player.is_finished
+player.set_position_by_tile(0, 1)
+player.turn_left()
+player.move_forward()  # No absent-Win fallback at (0, 0).
+assert (player._tile_x, player._tile_y) == (0, 0)
+assert not player.is_finished and events == []
+''')
+
+
+@pytest.mark.parametrize('multiple', [False, True])
+def test_solved_start_completes_once_after_scene_ready_and_again_on_reset(tmp_path, multiple):
+    boxes = {(2, 3): 'red', (5, 5): 'blue'} if multiple else {(2, 3): 'red'}
+    path = target_layout(tmp_path, boxes, boxes)
+    check_layout(path, f'''
+events = []
+def complete(won):
+    scene = quest.quest_scene
+    assert pygamejr.get_current_scene() is scene
+    assert player in scene.get_sprite_list('default')
+    assert scene.box_colors == {boxes!r}
+    assert player.is_finished and player.is_win and not player.is_game_over
+    assert (player._tile_x, player._tile_y) == (1, 3)
+    assert player._direction == quest.Direction.RIGHT
+    assert player.image is player.images[0]
+    for (x, y), sprite in scene.box_sprites.items():
+        assert sprite.rect.topleft == (x * 64, y * 64)
+    events.append(won)
+    player.push()
+    player.move_forward()
+player.on_complete = complete
+set_map(LAYOUT)
+assert events == [True]
+player.push()
+player.move_forward()
+assert events == [True]
+player.turn_right()
+player.reset()
+assert events == [True, True]
+set_map(maps.linear.map1)
+assert not player.is_finished
+player.on_complete = events.append
+player.move_forward()
+player.move_forward()
+assert player.is_win and events == [True, True, True]
+set_map(LAYOUT)
+assert player.is_win and events == [True, True, True, True]
+''')
+
+
+@pytest.mark.parametrize('obstacle', ['empty', 'wall', 'box', 'boundary', 'walk_box', 'walk_wall'])
+def test_target_loss_is_atomic_and_reset_starts_another_run(tmp_path, obstacle):
+    boxes = {(2, 3): 'red'}
+    targets = {(3, 3): 'red'}
+    walls = [(3, 3)] if obstacle == 'wall' else []
+    if walls:
+        targets = {(4, 3): 'red'}
+    if obstacle == 'box':
+        boxes[(3, 3)] = 'blue'
+        targets[(4, 5)] = 'blue'
+    if obstacle == 'walk_wall':
+        walls = [(1, 2)]
+    path = target_layout(tmp_path, boxes, targets, walls)
+    commands = {
+        'empty': 'player.turn_left(); player.push()',
+        'wall': 'player.push()', 'box': 'player.push()',
+        'boundary': 'player.turn_left(); player.turn_left(); player.push()',
+        'walk_box': 'player.move_forward()',
+        'walk_wall': 'player.turn_left(); player.move_forward()',
+    }
+    # For a boundary push, place the player behind a box in column zero.
+    if obstacle == 'boundary':
+        path = target_layout(tmp_path, {(0, 3): 'red'}, {(3, 3): 'red'})
+    check_layout(path, f'''
+events = []
+player.on_complete = events.append
+set_map(LAYOUT)
+scene = quest.quest_scene
+before = dict(scene.box_colors)
+sprites = dict(scene.box_sprites)
+{commands[obstacle]}
+assert player.is_finished and player.is_game_over and not player.is_win
+assert (player._tile_x, player._tile_y) == (1, 3)
+assert player.rect.topleft == (64, 192)
+assert scene.box_colors == before and scene.box_sprites == sprites
+for (x, y), sprite in sprites.items():
+    assert sprite.rect.topleft == (x * 64, y * 64)
+assert events == [False]
+player.push()
+player.move_forward()
+assert events == [False]
+player.reset()
+assert not player.is_finished and not player.is_win and not player.is_game_over
+assert player._direction == quest.Direction.RIGHT
+assert player.image is player.images[0]
+assert (player._tile_x, player._tile_y) == (1, 3)
+assert scene.box_colors == before and events == [False]
+set_map(maps.linear.map1)
+player.move_forward()
+player.move_forward()
+assert player.is_win and events == [False, True]
+set_map(LAYOUT)
+assert not player.is_finished and scene is not quest.quest_scene
+''')
 
 
 @pytest.mark.parametrize('mutation', [

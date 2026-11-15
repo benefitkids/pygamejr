@@ -353,6 +353,9 @@ class Player(BaseSprite):
         self._update_image()
         pygamejr.next_frame()
 
+        if quest_scene.objective == 'boxes_on_targets':
+            self._check_win()
+
     def set_position_by_tile(self, x, y):
         self._tile_x = x
         self._tile_y = y
@@ -483,7 +486,11 @@ class Player(BaseSprite):
         if box is not None:
             quest_scene._move_box(box_source, (box_source[0] + dx, box_source[1] + dy))
 
-        if self._is_win(tile_x, tile_y):
+        self._check_win()
+
+    def _check_win(self):
+        """Complete only after the player and all boxes have settled."""
+        if not self._is_end and self._is_win(self._tile_x, self._tile_y):
             self._is_end = True
             self._is_win_state = True
             self._animate_win()
@@ -500,7 +507,7 @@ class Player(BaseSprite):
 
     def _is_win(self, tile_x: int, tile_y: int):
         if quest_scene.objective == 'boxes_on_targets':
-            return False  # Colored-goal completion is implemented separately.
+            return bool(quest_scene.targets) and quest_scene.box_colors == quest_scene.targets
         return tile_x == win_position[0] and tile_y == win_position[1]
 
     def _animate_game_over(self, dx: float, dy: float):
@@ -576,6 +583,8 @@ def set_map(map):
     player._is_game_over_state = False
     win_position = _get_win_position()
     pygamejr.next_frame()
+    if quest_scene.objective == 'boxes_on_targets':
+        player._check_win()
 
 
 def init(src):
