@@ -1,0 +1,25 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="8" height="8" tilewidth="64" tileheight="64" infinite="0" nextlayerid="6" nextobjectid="1">
+  <editorsettings>
+    <export target="map1.csv" format="csv" />
+  </editorsettings>
+  <properties>
+    <property name="character_bottom" value="[[0, 5], [1, 5], [2, 5]]" />
+    <property name="character_left" value="[[3, 7], [4, 7], [5, 7]]" />
+    <property name="character_right" value="[[0, 7], [1, 7], [2, 7]]" />
+    <property name="character_top" value="[[3, 5], [4, 5], [5, 5]]" />
+  <property name="objective" value="boxes_on_targets" /></properties>
+  <tileset firstgid="101" source="../../src/codomir/resources/sokoban/tiles.tsx" />
+  <layer id="4" name="background" width="8" height="8">
+    <data encoding="csv">189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189,189</data>
+  </layer>
+  <layer id="1" name="walls" width="8" height="8">
+    <data encoding="csv">0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0</data>
+  </layer>
+  <layer id="3" name="objects" width="8" height="8">
+    <data encoding="csv">0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,140,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0</data>
+  </layer>
+  <layer id="5" name="boxes" width="8" height="8">
+    <data encoding="csv">0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,115,116,117,118,119,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0</data>
+  </layer>
+<layer id="6" name="targets" width="8" height="8"><data encoding="csv">0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,141,0,142,0,143,0,0,0,0,0,0,0,0,0,0,0,0,144,145,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0</data></layer></map>

@@ -1,6 +1,8 @@
 from enum import Enum
 import os
 import json
+from collections import Counter
+from types import MappingProxyType
 import pygame
 from pygame.sprite import Group
 from pytmx import TiledObjectGroup, TiledTileLayer
@@ -34,10 +36,11 @@ CHARACTER_TILES = {
 }
 
 # Workaround for a pytmx bug: load_all_tiles option does not work.
-def load_image(tile_x, tile_y):
-    ts = tilemap.tmxdata.tilesets[0]
+def load_image(tile_x, tile_y, source=None):
+    data = (source or tilemap).tmxdata
+    ts = data.tilesets[0]
     colorkey = getattr(ts, "trans", None)
-    path = os.path.join(os.path.dirname(tilemap.tmxdata.filename), ts.source)
+    path = os.path.join(os.path.dirname(data.filename), ts.source)
     loader = pygame_image_loader(path, colorkey, tileset=ts)
     rect = (tile_x * ts.tilewidth, tile_y * ts.tileheight, ts.tilewidth, ts.tileheight)
     return loader(rect, None)
@@ -118,6 +121,94 @@ def _get_initial_boxes(tilemap):
     return tuple(boxes)
 
 
+BOX_COLORS = frozenset(('brown', 'red', 'blue', 'green', 'gray'))
+
+
+def _get_targets(tilemap):
+    """Validate the colored-map contract before any scene or player changes."""
+    data = tilemap.tmxdata
+    objective = data.properties.get('objective')
+    if objective is None:
+        # Target semantics require an explicit objective, never a legacy Win.
+        if ('targets' in data.layernames or any(
+                props.get('type') == 'Target' for props in data.tile_properties.values())):
+            raise ValueError('Targets require objective=boxes_on_targets')
+        return {}
+    if objective != 'boxes_on_targets':
+        raise ValueError(f'Unknown objective: {objective}')
+    if (data.width, data.height, data.tilewidth, data.tileheight) != (8, 8, 64, 64):
+        raise ValueError('Target maps must be 8x8 with 64-pixel tiles')
+    expected = ('background', 'walls', 'objects', 'targets', 'boxes')
+    if Counter(layer.name for layer in data.layers) != Counter(expected):
+        raise ValueError('Target maps require exactly background/walls/objects/targets/boxes')
+    for layer in data.layers:
+        if not isinstance(layer, TiledTileLayer):
+            raise ValueError(f'{layer.name} must be a tile layer')
+        if ((layer.width, layer.height) != (data.width, data.height)
+                or len(layer.data) != data.height
+                or any(len(row) != data.width for row in layer.data)):
+            raise ValueError(f'{layer.name} dimensions must match the map')
+        if any(getattr(layer, name, 0) for name in ('x', 'y', 'offsetx', 'offsety')):
+            raise ValueError(f'{layer.name} must not have an offset')
+
+    targets, boxes, spawns = {}, {}, []
+    semantic_layers = {'Box': 'boxes', 'Target': 'targets', 'Spawn': 'objects'}
+    for layer in data.layers:
+        for x, y, gid in layer:
+            if not gid:
+                continue
+            props = data.tile_properties.get(gid, {})
+            kind = props.get('type')
+            if kind == 'Win':
+                raise ValueError('Win is incompatible with boxes_on_targets')
+            if kind in semantic_layers and layer.name != semantic_layers[kind]:
+                raise ValueError(f'{kind} must be in {semantic_layers[kind]}')
+            required = {'boxes': 'Box', 'targets': 'Target', 'objects': 'Spawn'}.get(layer.name)
+            if required and kind != required:
+                raise ValueError(f'{layer.name} tiles must have type {required}')
+            if kind in ('Box', 'Target'):
+                color = props.get('color')
+                if color not in BOX_COLORS:
+                    raise ValueError(f'Unknown {kind} color: {color}')
+                (boxes if kind == 'Box' else targets)[(x, y)] = color
+            if kind == 'Spawn':
+                spawns.append((x, y))
+            if kind in semantic_layers and data.layernames['walls'].data[y][x]:
+                raise ValueError(f'{kind} overlaps a wall')
+    if len(spawns) != 1:
+        raise ValueError('Target maps require exactly one Spawn')
+    if spawns[0] in boxes:
+        raise ValueError('Box overlaps Spawn')
+    if not targets:
+        raise ValueError('Target maps require at least one Target')
+    if Counter(boxes.values()) != Counter(targets.values()):
+        raise ValueError('Box and Target counts must match for each color')
+    return targets
+
+
+def _prepare_character(source):
+    """Decode and load every direction while the previous map is still active."""
+    tiles = {}
+    for direction in ('right', 'bottom', 'left', 'top'):
+        raw = source.tmxdata.properties.get(f'character_{direction}')
+        tiles[direction] = json.loads(raw) if raw is not None else None
+    images = {}
+    for direction, frames in tiles.items():
+        frames = frames or tiles['bottom']
+        if not frames or not isinstance(frames, list):
+            raise ValueError(f'Missing character frames: {direction}')
+        loaded = []
+        ts = source.tmxdata.tilesets[0]
+        for frame in frames:
+            if (not isinstance(frame, list) or len(frame) != 2
+                    or any(type(value) is not int or value < 0 for value in frame)
+                    or frame[0] >= ts.columns or frame[1] >= ts.tilecount // ts.columns):
+                raise ValueError(f'Invalid character frame: {frame}')
+            loaded.append(load_image(*frame, source=source))
+        images[direction] = loaded
+    return tiles, images
+
+
 # =================================================================
 # QUEST SCENE
 #
@@ -128,8 +219,14 @@ def _get_initial_boxes(tilemap):
 class QuestScene(pygamejr.Scene):
     def __init__(self, tilemap):
         super().__init__()
+        self.targets = MappingProxyType(_get_targets(tilemap))
+        self.objective = tilemap.tmxdata.properties.get('objective')
         self._initial_boxes = _get_initial_boxes(tilemap)
         self.initial_box_positions = tuple((x, y) for x, y, gid in self._initial_boxes)
+        self.initial_box_colors = MappingProxyType({
+            (x, y): tilemap.tmxdata.tile_properties[gid].get('color', 'brown')
+            for x, y, gid in self._initial_boxes
+        })
         self.box_sprites = {}
         self._tilemap = tilemap
         # Temporarily set this scene as current so that ImageSprite
@@ -137,7 +234,11 @@ class QuestScene(pygamejr.Scene):
         previous_scene = pygamejr.get_current_scene()
         pygamejr.set_scene(self)
         try:
-            for layer in tilemap.tmxdata.layers:
+            layers = tilemap.tmxdata.layers
+            if self.objective == 'boxes_on_targets':
+                layers = [tilemap.tmxdata.layernames[name]
+                          for name in ('background', 'walls', 'objects', 'targets', 'boxes')]
+            for layer in layers:
                 if layer.name == 'boxes':
                     continue
                 if hasattr(layer, 'tiles'):
@@ -154,6 +255,11 @@ class QuestScene(pygamejr.Scene):
     def box_positions(self):
         return frozenset(self.box_sprites)
 
+    @property
+    def box_colors(self):
+        return MappingProxyType({position: sprite.box_color
+                                 for position, sprite in self.box_sprites.items()})
+
     def _clear_boxes(self):
         for sprite in self.box_sprites.values():
             sprite.kill()
@@ -168,6 +274,7 @@ class QuestScene(pygamejr.Scene):
                 scene=self,
             )
             self.remove(sprite)
+            sprite.box_color = self.initial_box_colors[(x, y)]
             sprite.rect.topleft = (x * TILE_SIZE, y * TILE_SIZE)
             self.get_sprite_list('boxes').add(sprite)
             self.box_sprites[(x, y)] = sprite
@@ -392,6 +499,8 @@ class Player(BaseSprite):
         return tilemap.tmxdata.layernames['walls'].data[tile_y][tile_x] != 0
 
     def _is_win(self, tile_x: int, tile_y: int):
+        if quest_scene.objective == 'boxes_on_targets':
+            return False  # Colored-goal completion is implemented separately.
         return tile_x == win_position[0] and tile_y == win_position[1]
 
     def _animate_game_over(self, dx: float, dy: float):
@@ -444,14 +553,10 @@ def set_map(map):
     global tilemap, quest_scene, win_position, CHARACTER_TILES
 
     new_tilemap = pygamejr.TileMap(map)
+    new_character_tiles, new_character_images = _prepare_character(new_tilemap)
     new_scene = QuestScene(new_tilemap)
     tilemap = new_tilemap
-    CHARACTER_TILES = {
-        'right':  json.loads(tilemap.tmxdata.properties['character_right'])  if 'character_right'  in tilemap.tmxdata.properties else None,
-        'bottom': json.loads(tilemap.tmxdata.properties['character_bottom']) if 'character_bottom' in tilemap.tmxdata.properties else None,
-        'left':   json.loads(tilemap.tmxdata.properties['character_left'])   if 'character_left'   in tilemap.tmxdata.properties else None,
-        'top':    json.loads(tilemap.tmxdata.properties['character_top'])    if 'character_top'    in tilemap.tmxdata.properties else None,
-    }
+    CHARACTER_TILES = new_character_tiles
 
     old_scene = quest_scene
     quest_scene = new_scene
@@ -464,7 +569,8 @@ def set_map(map):
 
     player.set_position_by_tile(*_get_spawn_position())
     player._direction = Direction.RIGHT
-    player._update_image()
+    player.images = new_character_images['right']
+    player.image = player.images[0]
     player._is_end = False
     player._is_win_state = False
     player._is_game_over_state = False
