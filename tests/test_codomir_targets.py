@@ -22,6 +22,10 @@ CONDITIONS_DEMO_CASES = [
     (16, 'upper', 6, [True]), (16, 'left', 7, [False]),
     (17, '2_2', 12, [True, True]), (17, '2_3', 12, [True, False]),
     (17, '3_2', 12, [False, True]), (17, '3_3', 12, [False, False]),
+    (18, 'matching', 8, [True]), (18, 'wrong_color', 17, [False]),
+    (19, 'ordered', 12, [True]), (19, 'swapped', 18, [False]),
+    (20, '3_2', 16, [True, True]), (20, '3_3', 16, [True, False]),
+    (20, '4_2', 18, [False, True]), (20, '4_3', 18, [False, False]),
 ]
 
 
@@ -53,12 +57,15 @@ codomir.set_map = select
 codomir.wait_quit = lambda: None
 events, branches, commands = [], [], []
 player.on_complete = events.append
-sensor = player.is_box_ahead
-def read_box():
-    value = sensor()
-    branches.append(value)
-    return value
-player.is_box_ahead = read_box
+def observed(sensor):
+    def read(*args):
+        assert not player.is_finished, 'Sensor after Win'
+        value = sensor(*args)
+        branches.append(value)
+        return value
+    return read
+for name in ('is_box_ahead', 'is_box_on_target_ahead'):
+    setattr(player, name, observed(getattr(player, name)))
 def guarded(name, original):
     def run():
         assert not player.is_finished, 'Command after Win'
@@ -92,8 +99,9 @@ for attempt in range(2):
     assert (player._tile_x, player._tile_y) == {tuple(record['spawn'])!r}
     assert scene.box_colors == { {tuple(box['position']): box['color'] for box in boxes}!r}
     assert len(scene.get_sprite_list('boxes')) == len(scene.get_sprite_list('targets')) == {len(boxes)}
-    for box in scene.box_sprites.values():
-        assert pixels(box.image) == tile(14 + colors.index(box.box_color))
+    for position, box in scene.box_sprites.items():
+        matching = scene.targets.get(position) == box.box_color
+        assert pixels(box.image) == tile((1 if matching else 14) + colors.index(box.box_color))
 ''')
 
 

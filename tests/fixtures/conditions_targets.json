@@ -334,6 +334,236 @@
       "min_pushes": 4,
       "tmx": "src/codomir/resources/sokoban/conditions/map17.tmx",
       "demo": "demo/codomir/conditions/map17.py"
+    },
+    {
+      "series": "conditions",
+      "number": 18,
+      "name": "On its own target",
+      "base_variant": "matching",
+      "schema": [
+        "########",
+        "########",
+        "###...##",
+        "##>...##",
+        "##....##",
+        "##...###",
+        "########",
+        "########"
+      ],
+      "spawn": [2, 3],
+      "boxes": [
+        {"position": [3, 3], "color": "red"},
+        {"position": [4, 4], "color": "blue"}
+      ],
+      "targets": [
+        {"position": [3, 3], "color": "red"},
+        {"position": [4, 3], "color": "blue"}
+      ],
+      "solution": [
+        "if player.is_box_on_target_ahead():",
+        "    player.turn_right()",
+        "    player.move_forward()",
+        "    player.move_forward()",
+        "    player.turn_left()",
+        "    player.move_forward()",
+        "    player.move_forward()",
+        "    player.turn_left()",
+        "    player.push()",
+        "else:",
+        "    player.push()",
+        "    player.turn_left()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "    player.move_forward()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "    player.move_forward()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "    player.push()",
+        "    player.turn_left()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "    player.push()"
+      ],
+      "variants": [
+        {
+          "name": "wrong_color",
+          "boxes": [
+            {"position": [3, 3], "color": "blue"},
+            {"position": [4, 4], "color": "red"}
+          ],
+          "min_commands": 17,
+          "min_pushes": 3
+        }
+      ],
+      "min_commands": 8,
+      "tmx": "src/codomir/resources/sokoban/conditions/map18.tmx",
+      "demo": "demo/codomir/conditions/map18.py",
+      "min_pushes": 1
+    },
+    {
+      "series": "conditions",
+      "number": 19,
+      "name": "A route by color",
+      "base_variant": "ordered",
+      "schema": [
+        "########",
+        "########",
+        "###...##",
+        "##>...##",
+        "##....##",
+        "##...###",
+        "########",
+        "########"
+      ],
+      "spawn": [2, 3],
+      "boxes": [
+        {"position": [3, 3], "color": "green"},
+        {"position": [4, 4], "color": "gray"}
+      ],
+      "targets": [
+        {"position": [3, 2], "color": "green"},
+        {"position": [4, 3], "color": "gray"}
+      ],
+      "solution": [
+        "if player.is_box_ahead('green'):",
+        "    player.turn_right()",
+        "    player.move_forward()",
+        "    player.move_forward()",
+        "    player.turn_left()",
+        "    player.move_forward()",
+        "    player.move_forward()",
+        "    player.turn_left()",
+        "    player.push()",
+        "    player.turn_left()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "else:",
+        "    player.push()",
+        "    player.turn_left()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "    player.move_forward()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "    player.move_forward()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "    player.push()",
+        "    player.turn_left()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "    player.move_forward()",
+        "    player.turn_right()",
+        "    player.push()",
+        "player.push()"
+      ],
+      "variants": [
+        {
+          "name": "swapped",
+          "boxes": [
+            {"position": [3, 3], "color": "gray"},
+            {"position": [4, 4], "color": "green"}
+          ],
+          "min_commands": 18,
+          "min_pushes": 4
+        }
+      ],
+      "min_commands": 12,
+      "tmx": "src/codomir/resources/sokoban/conditions/map19.tmx",
+      "demo": "demo/codomir/conditions/map19.py",
+      "min_pushes": 2
+    },
+    {
+      "series": "conditions",
+      "number": 20,
+      "name": "Two opposite niches",
+      "base_variant": "3_2",
+      "schema": [
+        "########",
+        "####..##",
+        "###...##",
+        "##>...##",
+        "##..#.##",
+        "##..####",
+        "########",
+        "########"
+      ],
+      "spawn": [2, 3],
+      "boxes": [
+        {"position": [3, 3], "color": "red"},
+        {"position": [5, 2], "color": "blue"}
+      ],
+      "targets": [
+        {"position": [3, 2], "color": "red"},
+        {"position": [5, 4], "color": "blue"}
+      ],
+      "solution": [
+        "if player.is_box_ahead():",
+        "    player.turn_right()",
+        "    player.move_forward()",
+        "    player.turn_left()",
+        "    player.move_forward()",
+        "    player.turn_left()",
+        "else:",
+        "    player.turn_right()",
+        "    player.move_forward()",
+        "    player.move_forward()",
+        "    player.turn_left()",
+        "    player.move_forward()",
+        "    player.turn_left()",
+        "    player.push()",
+        "player.push()",
+        "player.turn_right()",
+        "player.move_forward()",
+        "player.turn_left()",
+        "for i in range(2):",
+        "    player.move_forward()",
+        "player.turn_right()",
+        "player.move_forward()",
+        "player.turn_right()",
+        "if player.is_box_ahead():",
+        "    player.push()",
+        "else:",
+        "    player.move_forward()",
+        "player.push()"
+      ],
+      "variants": [
+        {
+          "name": "3_3",
+          "boxes": [
+            {"position": [3, 3], "color": "red"},
+            {"position": [5, 3], "color": "blue"}
+          ],
+          "min_commands": 14,
+          "min_pushes": 2
+        },
+        {
+          "name": "4_2",
+          "boxes": [
+            {"position": [3, 4], "color": "red"},
+            {"position": [5, 2], "color": "blue"}
+          ],
+          "min_commands": 18,
+          "min_pushes": 4
+        },
+        {
+          "name": "4_3",
+          "boxes": [
+            {"position": [3, 4], "color": "red"},
+            {"position": [5, 3], "color": "blue"}
+          ],
+          "min_commands": 16,
+          "min_pushes": 3
+        }
+      ],
+      "min_commands": 16,
+      "tmx": "src/codomir/resources/sokoban/conditions/map20.tmx",
+      "demo": "demo/codomir/conditions/map20.py",
+      "min_pushes": 3
     }
   ]
 }
