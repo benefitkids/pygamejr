@@ -13,13 +13,27 @@ from tests.targets_validator import ROOT, load_manifest
 AUTHORED_TARGETS = load_manifest('conditions') + load_manifest('sokoban')
 
 
-@pytest.mark.parametrize('variant', ['near', 'far'])
-def test_conditions_map11_exact_demo_and_reset(tmp_path, variant):
+CONDITIONS_DEMO_CASES = [
+    (11, 'near', 2, [True]), (11, 'far', 2, [False]),
+    (12, 'near', 3, [True]), (12, 'far', 3, [False]),
+    (13, 'near', 4, [True]), (13, 'far', 4, [False]),
+    (14, 'near', 6, [True]), (14, 'lower', 8, [False]),
+    (15, 'left', 8, [True]), (15, 'aligned', 8, [False]),
+    (16, 'upper', 6, [True]), (16, 'left', 7, [False]),
+    (17, '2_2', 12, [True, True]), (17, '2_3', 12, [True, False]),
+    (17, '3_2', 12, [False, True]), (17, '3_3', 12, [False, False]),
+]
+
+
+@pytest.mark.parametrize(('number', 'variant', 'action_count', 'decisions'), CONDITIONS_DEMO_CASES,
+                         ids=[f'conditions_map{number}_{variant}'
+                              for number, variant, _, _ in CONDITIONS_DEMO_CASES])
+def test_conditions_exact_demo_and_reset(tmp_path, number, variant, action_count, decisions):
     from tests.targets_tmx import write_variant
     records = load_manifest('conditions')
-    record = next((entry for entry in records if entry['number'] == 11), None)
-    assert record is not None, 'Map 11 requires an authored manifest entry'
-    boxes = record['boxes'] if variant == 'near' else next(
+    record = next((entry for entry in records if entry['number'] == number), None)
+    assert record is not None, f'Map {number} requires an authored manifest entry'
+    boxes = record['boxes'] if variant == record['base_variant'] else next(
         item['boxes'] for item in record['variants'] if item['name'] == variant)
     path = write_variant(record, ROOT / record['tmx'], tmp_path / f'{variant}.tmx', boxes=boxes)
     check(f'''
@@ -33,7 +47,7 @@ import codomir.quest as quest
 base.clock = SimpleNamespace(tick=lambda fps: 16)
 real_set_map = codomir.set_map
 def select(path):
-    assert path == maps.conditions.map11
+    assert path == maps.conditions.map{number}
     real_set_map({str(path)!r})
 codomir.set_map = select
 codomir.wait_quit = lambda: None
@@ -51,32 +65,35 @@ def guarded(name, original):
         commands.append(name)
         original()
     return run
-for name in ('push', 'move_forward'):
+for name in ('push', 'move_forward', 'turn_left', 'turn_right'):
     setattr(player, name, guarded(name, getattr(player, name)))
 sheet = pygame.image.load(
     {str(ROOT / 'src/codomir/resources/kenney_sokoban/Tilesheet/sokoban_tilesheet.png')!r}).convert_alpha()
 def pixels(image):
     return pygame.image.tobytes(image, 'RGBA')
-muted = pixels(sheet.subsurface((64, 64, 64, 64)))
-bright = pixels(sheet.subsurface((64, 0, 64, 64)))
+def tile(local_id):
+    return pixels(sheet.subsurface(((local_id % 13) * 64, (local_id // 13) * 64, 64, 64)))
+colors = ['brown', 'red', 'blue', 'green', 'gray']
 for attempt in range(2):
     commands.clear()
-    runpy.run_path({str(ROOT / 'demo/codomir/conditions/map11.py')!r})
+    runpy.run_path({str(ROOT / f'demo/codomir/conditions/map{number}.py')!r})
     assert events == [True] * (attempt + 1)
     assert player.is_win and not player.is_game_over
-    assert commands == {['push', 'push'] if variant == 'near' else ['move_forward', 'push']!r}
-    assert branches == [{variant == 'near'!r}] * (attempt + 1)
+    assert len(commands) == {action_count}
+    assert branches == {decisions!r} * (attempt + 1)
     scene = quest.quest_scene
-    assert scene.box_colors == {{(4, 3): 'brown'}}
-    assert (player._tile_x, player._tile_y) == (3, 3)
-    assert pixels(scene.box_sprites[(4, 3)].image) == bright
+    assert scene.box_colors == { {tuple(goal['position']): goal['color'] for goal in record['targets']}!r}
+    for position, box in scene.box_sprites.items():
+        assert box.rect.topleft == (position[0] * 64, position[1] * 64)
+        assert pixels(box.image) == tile(1 + colors.index(box.box_color))
     player.reset()
     assert not player.is_finished and not player.is_win and not player.is_game_over
     assert player._direction == quest.Direction.RIGHT
-    assert (player._tile_x, player._tile_y) == (1, 3)
-    assert scene.box_colors == {{({2 if variant == 'near' else 3}, 3): 'brown'}}
-    assert len(scene.get_sprite_list('boxes')) == len(scene.get_sprite_list('targets')) == 1
-    assert pixels(next(iter(scene.box_sprites.values())).image) == muted
+    assert (player._tile_x, player._tile_y) == {tuple(record['spawn'])!r}
+    assert scene.box_colors == { {tuple(box['position']): box['color'] for box in boxes}!r}
+    assert len(scene.get_sprite_list('boxes')) == len(scene.get_sprite_list('targets')) == {len(boxes)}
+    for box in scene.box_sprites.values():
+        assert pixels(box.image) == tile(14 + colors.index(box.box_color))
 ''')
 
 
