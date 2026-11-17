@@ -9,8 +9,7 @@ only frame delays and long completion animations are disabled.
 ## Manifests
 
 `tests/fixtures/conditions_targets.json` contains authored conditions maps 11–20.
-`tests/fixtures/sokoban.json` contains authored logic maps in the 1–10 series
-(currently maps 1–5). Each document
+`tests/fixtures/sokoban.json` contains authored Sokoban maps 1–10. Each document
 has a `maps` array. An empty array is valid while a series has no authored maps;
 add complete records with their TMX and demo, rather than future map placeholders.
 Legacy conditions maps 1–10 retain their separate manifest and acceptance rules.

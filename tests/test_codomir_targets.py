@@ -13,8 +13,10 @@ from tests.targets_validator import ROOT, load_manifest
 AUTHORED_TARGETS = load_manifest('conditions') + load_manifest('sokoban')
 
 
-@pytest.mark.parametrize(('number', 'action_count'), [(1, 38), (2, 23), (3, 54), (4, 44), (5, 45)],
-                         ids=[f'sokoban_map{number}' for number in range(1, 6)])
+@pytest.mark.parametrize(('number', 'action_count'),
+                         [(1, 38), (2, 23), (3, 54), (4, 44), (5, 45),
+                          (6, 59), (7, 81), (8, 50), (9, 61), (10, 65)],
+                         ids=[f'sokoban_map{number}' for number in range(1, 11)])
 def test_sokoban_exact_demo_logistics_and_reset(tmp_path, number, action_count):
     record = next((entry for entry in load_manifest('sokoban') if entry['number'] == number), None)
     assert record is not None, f'Sokoban map {number} requires an authored manifest entry'
@@ -83,7 +85,7 @@ for attempt in range(2):
     assert scene.box_colors == goals
     assert pushed == set(starting.values())
     assert removals == returns == temporary
-    if {number} == 1:
+    if {number} in (1, 10):
         assert len(deliveries) - 1 - deliveries[::-1].index('red') < len(deliveries) - 1 - deliveries[::-1].index('blue')
     check_images(scene)
     targets = tuple(scene.get_sprite_list('targets'))
