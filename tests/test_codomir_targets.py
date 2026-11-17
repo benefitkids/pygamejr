@@ -13,6 +13,92 @@ from tests.targets_validator import ROOT, load_manifest
 AUTHORED_TARGETS = load_manifest('conditions') + load_manifest('sokoban')
 
 
+@pytest.mark.parametrize(('number', 'action_count'), [(1, 38), (2, 23), (3, 54), (4, 44), (5, 45)],
+                         ids=[f'sokoban_map{number}' for number in range(1, 6)])
+def test_sokoban_exact_demo_logistics_and_reset(tmp_path, number, action_count):
+    record = next((entry for entry in load_manifest('sokoban') if entry['number'] == number), None)
+    assert record is not None, f'Sokoban map {number} requires an authored manifest entry'
+    check(f'''
+import runpy
+import pygame
+import pygamejr
+import pygamejr.base as base
+from types import SimpleNamespace
+import codomir
+import codomir.quest as quest
+base.clock = SimpleNamespace(tick=lambda fps: 16)
+codomir.wait_quit = lambda: None
+events, commands, pushed, deliveries, removals, returns = [], [], set(), [], set(), set()
+player.on_complete = events.append
+goals = { {tuple(goal['position']): goal['color'] for goal in record['targets']}!r}
+starting = { {tuple(box['position']): box['color'] for box in record['boxes']}!r}
+temporary = { {'red'} if number == 3 else {'blue'} if number == 5 else set()!r}
+sheet = pygame.image.load(
+    {str(ROOT / 'src/codomir/resources/kenney_sokoban/Tilesheet/sokoban_tilesheet.png')!r}).convert_alpha()
+colors = ['brown', 'red', 'blue', 'green', 'gray']
+def pixels(image):
+    return pygame.image.tobytes(image, 'RGBA')
+def check_images(scene):
+    for position, box in scene.box_sprites.items():
+        matching = goals.get(position) == box.box_color
+        local = (1 if matching else 14) + colors.index(box.box_color)
+        expected = sheet.subsurface(((local % 13) * 64, (local // 13) * 64, 64, 64))
+        assert pixels(box.image) == pixels(expected)
+        assert box.rect.topleft == (position[0] * 64, position[1] * 64)
+def guarded(name, original):
+    def run():
+        assert not player.is_finished, 'Command after Win'
+        scene = quest.quest_scene
+        before = dict(scene.box_colors)
+        commands.append(name)
+        original()
+        assert not player.is_game_over
+        after = dict(scene.box_colors)
+        for color in colors:
+            old = next((point for point, value in before.items() if value == color), None)
+            new = next((point for point, value in after.items() if value == color), None)
+            if old != new:
+                pushed.add(color)
+                if goals.get(old) == color and color in temporary:
+                    removals.add(color)
+                if goals.get(new) == color:
+                    deliveries.append(color)
+                    if color in removals:
+                        returns.add(color)
+        check_images(scene)
+    return run
+for name in ('push', 'move_forward', 'turn_left', 'turn_right'):
+    setattr(player, name, guarded(name, getattr(player, name)))
+for attempt in range(2):
+    commands.clear()
+    pushed.clear()
+    deliveries.clear()
+    removals.clear()
+    returns.clear()
+    runpy.run_path({str(ROOT / f'demo/codomir/sokoban/map{number}.py')!r})
+    scene = quest.quest_scene
+    assert player.is_win and not player.is_game_over
+    assert events == [True] * (attempt + 1)
+    assert len(commands) == {action_count}
+    assert scene.box_colors == goals
+    assert pushed == set(starting.values())
+    assert removals == returns == temporary
+    if {number} == 1:
+        assert len(deliveries) - 1 - deliveries[::-1].index('red') < len(deliveries) - 1 - deliveries[::-1].index('blue')
+    check_images(scene)
+    targets = tuple(scene.get_sprite_list('targets'))
+    player.reset()
+    assert scene.box_colors == starting
+    assert (player._tile_x, player._tile_y) == {tuple(record['spawn'])!r}
+    assert player._direction == quest.Direction.RIGHT
+    assert not player.is_finished and not player.is_win and not player.is_game_over
+    assert len(scene.get_sprite_list('boxes')) == len(goals)
+    assert tuple(scene.get_sprite_list('targets')) == targets
+    assert events == [True] * (attempt + 1)
+    check_images(scene)
+''')
+
+
 CONDITIONS_DEMO_CASES = [
     (11, 'near', 2, [True]), (11, 'far', 2, [False]),
     (12, 'near', 3, [True]), (12, 'far', 3, [False]),

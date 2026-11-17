@@ -3,6 +3,7 @@ import argparse
 import ast
 from collections import Counter, deque
 from dataclasses import dataclass
+from heapq import heappop, heappush
 import itertools
 import json
 import os
@@ -109,11 +110,57 @@ def transition(entry, state, action, frozen_boxes=()):
 
 
 def shortest_solution(entry, max_states=200000, frozen_boxes=()):
-    """Exact unit-cost BFS: turns, walks and pushes each cost one command."""
+    """Exact A*: unit-cost commands with an admissible push/walking bound."""
     start = initial_state(entry)
-    queue, parents = deque([start]), {start: None}
+    ground = floor(entry)
+    goals = colored_cells(entry['targets'])
+    # Reverse pushes ignore other boxes but require room for the pushing hero.
+    # Distances therefore understate actual pushes; missing cells are dead ends.
+    distances = {}
+    for gx, gy, _ in goals:
+        target = (gx, gy)
+        found, pending = {target: 0}, deque([target])
+        while pending:
+            x, y = pending.popleft()
+            for dx, dy in STEPS:
+                previous = x - dx, y - dy
+                behind = x - 2 * dx, y - 2 * dy
+                if previous in ground and behind in ground and previous not in found:
+                    found[previous] = found[(x, y)] + 1
+                    pending.append(previous)
+        distances[target] = found
+    bounds = {}
+    infinity = float('inf')
+    def lower_bound(state):
+        if is_win(entry, state):
+            return 0
+        signature = tuple(sorted(state.boxes))
+        if signature not in bounds:
+            total = 0
+            for color in {box[2] for box in state.boxes}:
+                boxes = [box[:2] for box in state.boxes if box[2] == color]
+                targets = [(x, y) for x, y, value in goals if value == color]
+                total += min(sum(distances[target].get(box, infinity)
+                                 for box, target in zip(boxes, assignment))
+                             for assignment in itertools.permutations(targets))
+            bounds[signature] = total
+        # Before any push, walking to some movable box is unavoidable. This
+        # counts only walking, disjoint from the push lower bound above.
+        x, y = state.position
+        walking = min((max(0, abs(x - bx) + abs(y - by) - 1)
+                       for index, (bx, by, _) in enumerate(state.boxes)
+                       if index not in frozen_boxes), default=0)
+        return bounds[signature] + walking
+
+    estimate = lower_bound(start)
+    assert estimate != infinity, 'No solution (box cannot reach a matching target)'
+    sequence = itertools.count()
+    queue = [(estimate, next(sequence), 0, start)]
+    parents, costs = {start: None}, {start: 0}
     while queue:
-        state = queue.popleft()
+        _, _, cost, state = heappop(queue)
+        if cost != costs[state]:
+            continue
         if is_win(entry, state):
             actions = []
             while parents[state] is not None:
@@ -122,10 +169,15 @@ def shortest_solution(entry, max_states=200000, frozen_boxes=()):
             return actions[::-1]
         for action in ACTIONS:
             next_state = transition(entry, state, action, frozen_boxes)
-            if next_state is not None and next_state not in parents:
-                assert len(parents) < max_states, 'Search state limit exceeded (not an impossibility proof)'
+            next_cost = cost + 1
+            if next_state is not None and next_cost < costs.get(next_state, infinity):
+                estimate = lower_bound(next_state)
+                if estimate == infinity:
+                    continue
+                assert next_state in costs or len(costs) < max_states, 'Search state limit exceeded (not an impossibility proof)'
+                costs[next_state] = next_cost
                 parents[next_state] = state, action
-                queue.append(next_state)
+                heappush(queue, (next_cost + estimate, next(sequence), next_cost, next_state))
     raise AssertionError('No solution (exhaustive search)')
 
 

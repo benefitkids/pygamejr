@@ -9,7 +9,8 @@ only frame delays and long completion animations are disabled.
 ## Manifests
 
 `tests/fixtures/conditions_targets.json` contains authored conditions maps 11–20.
-`tests/fixtures/sokoban.json` contains authored logic maps 1–10. Each document
+`tests/fixtures/sokoban.json` contains authored logic maps in the 1–10 series
+(currently maps 1–5). Each document
 has a `maps` array. An empty array is valid while a series has no authored maps;
 add complete records with their TMX and demo, rather than future map placeholders.
 Legacy conditions maps 1–10 retain their separate manifest and acceptance rules.
@@ -66,7 +67,10 @@ Optional logistics fields identify boxes by their zero-based order in `boxes`:
 
 Use `must_move` when claiming that a temporary movement is necessary, rather than
 merely present in the reference program. A search limit is reported as a limit,
-never as proof that the map is unsolvable. For larger puzzles, an exact
+never as proof that the map is unsolvable. Ordinary-command search uses exact
+A* with a lower bound from reverse-push distances and walking before the next
+push. Small-world tests compare its result with exhaustive unit-cost BFS.
+For larger puzzles, an exact
 `min_pushes` is acceptable without an expensive `min_commands` claim.
 
 The interpreter compares complete colored states and records every action and

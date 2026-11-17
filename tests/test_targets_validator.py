@@ -121,6 +121,57 @@ def test_search_limits_do_not_claim_an_impossibility_proof():
         shortest_solution(entry(), max_states=1)
 
 
+def test_exact_command_search_handles_three_color_parking_map():
+    from tests.targets_validator import load_manifest, shortest_solution
+    record = next(item for item in load_manifest('sokoban') if item['number'] == 5)
+    assert len(shortest_solution(record)) == 37
+
+
+@pytest.mark.parametrize('case', ['same_color', 'reordered', 'frozen', 'dead_corner'])
+def test_command_search_matches_exhaustive_bfs_on_small_worlds(case):
+    from collections import deque
+    from tests.targets_validator import initial_state, transition, is_win, shortest_solution, ACTIONS
+    record = {
+        'schema': ['########', '#....###', '#>...###', '#....###', '#....###',
+                   '########', '########', '########'],
+        'spawn': [1, 2],
+        'boxes': [{'position': [2, 2], 'color': 'brown'}, {'position': [3, 3], 'color': 'brown'}],
+        'targets': [{'position': [3, 1], 'color': 'brown'}, {'position': [4, 2], 'color': 'brown'}],
+    }
+    frozen = ()
+    if case == 'reordered':
+        record['boxes'].reverse()
+        record['targets'].reverse()
+    elif case == 'frozen':
+        record['targets'][0]['position'] = [3, 3]
+        frozen = (1,)
+    elif case == 'dead_corner':
+        record['boxes'][0]['position'] = [1, 1]
+    start = initial_state(record)
+    queue, seen, minimum = deque([(start, 0)]), {start}, None
+    while queue:
+        state, cost = queue.popleft()
+        if is_win(record, state):
+            minimum = cost
+            break
+        for action in ACTIONS:
+            next_state = transition(record, state, action, frozen)
+            if next_state is not None and next_state not in seen:
+                seen.add(next_state)
+                queue.append((next_state, cost + 1))
+    if minimum is None:
+        with pytest.raises(AssertionError, match='No solution'):
+            shortest_solution(record, frozen_boxes=frozen)
+    else:
+        actions = shortest_solution(record, frozen_boxes=frozen)
+        assert len(actions) == minimum
+        state = start
+        for action in actions:
+            state = transition(record, state, action, frozen)
+            assert state is not None
+        assert is_win(record, state)
+
+
 def test_variant_minima_are_checked_with_their_own_metric():
     from tests.targets_validator import validate_entry
     record = entry()
