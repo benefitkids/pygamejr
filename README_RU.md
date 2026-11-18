@@ -325,7 +325,8 @@ sprites = tilemap.get_layer_sprites("Ground")
 
 ## API Reference — codomir
 
-Урок: [условия и ящики — 10 карт](docs/codomir/conditions_ru.md).
+Уроки: [условия и ящики — 20 карт](docs/codomir/conditions_ru.md);
+[планирование Sokoban — 10 карт](docs/codomir/sokoban_ru.md).
 
 ### Игрок (player)
 

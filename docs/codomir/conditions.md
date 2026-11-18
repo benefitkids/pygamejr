@@ -1,7 +1,7 @@
 # Conditions: spot a box and choose an action
 
-A lesson on conditions using ten maps, `maps.conditions.map1`–`map10`.
-The goal of every map is to guide **the hero to the coin**. Boxes block the path, but you can push them.
+This lesson has two parts: maps 1–10 lead the hero to a coin; maps 11–20 introduce colored targets. The first part uses `maps.conditions.map1`–`map10`.
+The goal of each of these first ten maps is to guide **the hero to the coin**. Boxes block the path, but you can push them.
 The final box positions help check the program; arranging boxes is not a separate game objective.
 
 You already know how to write a sequence of commands and use `for i in range(...)`.
@@ -1395,3 +1395,686 @@ Diagrams, variants and line counts are stored in
 The counting rules are explained in the [manifest documentation](../../tests/fixtures/codomir_conditions.md).
 Runnable examples are in [`demo/codomir/conditions/`](../../demo/codomir/conditions/).
 See the [verification report](conditions-verification.md) for the series checks and results.
+
+## Colored targets: maps 11–20
+
+The second part adds ten simple `if/else` exercises. Maps 1–10 above still lead the hero to a coin; maps 11–20 arrange colored boxes on targets. They use one or two boxes and paths of 2–18 executed commands. One unchanged solving body handles every declared layout. Conditions choose by the current world, not a loop counter. Simple constant `for` loops can shorten repetition; nested loops and conditions are outside these exercises. A useful `if` need not shorten the source. Longer planning puzzles have a separate [Sokoban lesson](sokoban.md).
+
+The outlined tile containing a small box is a target, not a diamond or coin. Victory requires every box on a target of its own color and every target filled. The hero need not finish at a special square. A box is muted off its own target, including on another color, and bright on its own target. Brightness changes appearance, not color or mobility before the overall win. Moving away makes it muted again.
+
+`player.push()` moves an adjacent box and the hero one cell. Pushing without a box, into a wall/boundary or another box loses without changing their logical positions. Walking into a wall/boundary or box also loses. `player.reset()` restores the selected starting layout, RIGHT direction, colors and completion state after partial progress, loss or victory. It starts a new run; a fully solved custom start immediately wins again. `on_complete` receives one result per run. These authored puzzles are not fully solved at the start.
+
+### Read the world again
+
+`player.is_box_ahead()` checks any adjacent box; `player.is_box_ahead("red")` checks its color. `player.is_box_on_target_ahead()` is True only for an adjacent box on its own colored target. Empty targets, empty floor and a wrong-colored box return False. Both sensors are pure: no movement, turn, push or state change. Ahead is relative to the current direction. Check again after turning or pushing; the old answer describes the old state. Legacy uncolored boxes count as brown; matching-target checks return False on maps without targets. Unsupported color strings raise `ValueError`.
+
+A branch may contain several direct commands, such as walking around a box before pushing. Predict both routes on paper, then choose with a sensor. On maps 17 and 20 the two decisions are independent: test T/T, T/F, F/T and F/F, not just the two matching pairs.
+
+Coordinates `(x,y)` run from 0 to 7; x points right, y down. Cells are 64 pixels; the window is 512×512. In the geometry, `#` is a wall, `.` floor and `>` Spawn, initially facing RIGHT. Boxes and targets are separate layers: tables specify every colored position, including targets hidden under boxes or the hero. Color names are API strings: `brown`, `red`, `blue`, `green`, `gray`.
+
+## Exercise catalogue
+
+### 11. Push or step
+
+**Exercise:** Choose between pushing and walking, then make the shared final push.
+
+**Hint:** Check the adjacent cell before the first action.
+
+```text
+########
+########
+########
+#>...###
+########
+########
+########
+########
+```
+
+**Targets (all layouts):** brown (4,3).
+
+| Layout | Initial boxes |
+| --- | --- |
+| `near` | brown (2,3) |
+| `far` | brown (3,3) |
+
+[Runnable demo](../../demo/codomir/conditions/map11.py).
+
+### 12. Check after turning
+
+**Exercise:** Turn down and deliver red with one program for both positions.
+
+**Hint:** Read the sensor after turning.
+
+```text
+########
+########
+##>#####
+##.#####
+##.#####
+##.#####
+########
+########
+```
+
+**Targets (all layouts):** red (2,5).
+
+| Layout | Initial boxes |
+| --- | --- |
+| `near` | red (2,3) |
+| `far` | red (2,4) |
+
+[Runnable demo](../../demo/codomir/conditions/map12.py).
+
+### 13. Delivery to the left
+
+**Exercise:** Turn around and choose the first action on the leftward route.
+
+**Hint:** Two left turns change direction, not position.
+
+```text
+########
+########
+########
+#...>###
+########
+########
+########
+########
+```
+
+**Targets (all layouts):** blue (1,3).
+
+| Layout | Initial boxes |
+| --- | --- |
+| `near` | blue (3,3) |
+| `far` | blue (2,3) |
+
+[Runnable demo](../../demo/codomir/conditions/map13.py).
+
+### 14. Depth of the side approach
+
+**Exercise:** Choose how far down to walk before approaching green from below.
+
+**Hint:** One branch needs an extra downward step and an extra upward push.
+
+```text
+########
+########
+###.####
+##>.####
+##..####
+##..####
+########
+########
+```
+
+**Targets (all layouts):** green (3,2).
+
+| Layout | Initial boxes |
+| --- | --- |
+| `near` | green (3,3) |
+| `lower` | green (3,4) |
+
+[Runnable demo](../../demo/codomir/conditions/map14.py).
+
+### 15. Align and turn
+
+**Exercise:** Align gray in the right column, then deliver it upward.
+
+**Hint:** The first walk is shared; inspect the cell after it.
+
+```text
+########
+########
+####.###
+#>...###
+###..###
+########
+########
+########
+```
+
+**Targets (all layouts):** gray (4,2).
+
+| Layout | Initial boxes |
+| --- | --- |
+| `left` | gray (3,3) |
+| `aligned` | gray (4,3) |
+
+[Runnable demo](../../demo/codomir/conditions/map15.py).
+
+### 16. Choose a route
+
+**Exercise:** Select a route to the pushing side of the brown box.
+
+**Hint:** The layouts need approaches from different sides.
+
+```text
+########
+##..####
+#.>.####
+#...####
+########
+########
+########
+########
+```
+
+**Targets (all layouts):** brown (3,3).
+
+| Layout | Initial boxes |
+| --- | --- |
+| `upper` | brown (3,2) |
+| `left` | brown (2,3) |
+
+[Runnable demo](../../demo/codomir/conditions/map16.py).
+
+### 17. Two independent checks
+
+**Exercise:** Deliver red and blue in separate passages with two independent decisions.
+
+**Hint:** The second box position is independent of the first.
+
+```text
+########
+########
+#>...###
+#.######
+#....###
+########
+########
+########
+```
+
+**Targets (all layouts):** red (4,2); blue (4,4).
+
+| Layout | Initial boxes |
+| --- | --- |
+| `2_2` | red (2,2); blue (2,4) |
+| `2_3` | red (2,2); blue (3,4) |
+| `3_2` | red (3,2); blue (2,4) |
+| `3_3` | red (3,2); blue (3,4) |
+
+[Runnable demo](../../demo/codomir/conditions/map17.py).
+
+### 18. On its own target
+
+**Exercise:** Keep correctly placed red, or rearrange the two swapped colors.
+
+**Hint:** A box on a target is not necessarily on its own target.
+
+```text
+########
+########
+###...##
+##>...##
+##....##
+##...###
+########
+########
+```
+
+**Targets (all layouts):** red (3,3); blue (4,3).
+
+| Layout | Initial boxes |
+| --- | --- |
+| `matching` | red (3,3); blue (4,4) |
+| `wrong_color` | blue (3,3); red (4,4) |
+
+[Runnable demo](../../demo/codomir/conditions/map18.py).
+
+### 19. A route by color
+
+**Exercise:** Choose a route by the color ahead and fill both targets.
+
+**Hint:** There is a box ahead in both layouts; ask specifically about green.
+
+```text
+########
+########
+###...##
+##>...##
+##....##
+##...###
+########
+########
+```
+
+**Targets (all layouts):** green (3,2); gray (4,3).
+
+| Layout | Initial boxes |
+| --- | --- |
+| `ordered` | green (3,3); gray (4,4) |
+| `swapped` | gray (3,3); green (4,4) |
+
+[Runnable demo](../../demo/codomir/conditions/map19.py).
+
+### 20. Two opposite niches
+
+**Exercise:** Deliver red upward and blue downward, checking each approach separately.
+
+**Hint:** After the first delivery, travel to the upper side of blue.
+
+```text
+########
+####..##
+###...##
+##>...##
+##..#.##
+##..####
+########
+########
+```
+
+**Targets (all layouts):** red (3,2); blue (5,4).
+
+| Layout | Initial boxes |
+| --- | --- |
+| `3_2` | red (3,3); blue (5,2) |
+| `3_3` | red (3,3); blue (5,3) |
+| `4_2` | red (3,4); blue (5,2) |
+| `4_3` | red (3,4); blue (5,3) |
+
+[Runnable demo](../../demo/codomir/conditions/map20.py).
+
+### Teacher layouts from a checkout
+
+Export any name from the catalogue (`main` also aliases the base layout):
+
+```powershell
+.venv/Scripts/python.exe -m tests.targets_validator --series conditions --map 11 --variant far --output artifacts/map11-far.tmx
+```
+
+In a copy of the demo replace only the `set_map(...)` line, then run the same solving body:
+
+```python
+set_map("artifacts/map11-far.tmx")
+```
+
+Run from the repository root. Geometry, targets, Spawn and solving commands stay identical; only starting boxes change. The CLI is a checkout teaching tool, not wheel API. Unknown names are errors.
+
+### Questions and homework
+
+Why does an empty target give False? Why can a sensor change after a turn? On map 18, distinguish bright red from blue on a red target. For homework, predict both decisions for all four layouts of map 20, run the unchanged program, then compare traces. Explain a failed push and demonstrate reset after that loss.
+
+## Teacher solutions and traces
+
+Keep this section closed while learners solve the catalogue. Each program is the complete public demo. `wait_quit()` keeps the window open. T/F are sensor results in execution order; W = walk, P = push, L/R = left/right turn. Only W/P/L/R count as executed commands. Source lines and loop headers are a different metric; loops execute a line many times. Sensors do not move anything. Traces are compared with the actual engine; see the [verification report](colored-targets-verification.md).
+
+### 11
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map11)
+
+# Deliver the brown box to its outlined target.
+# Predict the first check: True for the near box, False for the far box.
+# Hint: both branches leave one final push to the same target.
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+
+wait_quit()
+```
+
+| Layout | Decisions | Commands | Pushes | Action trace |
+| --- | --- | --- | --- | --- |
+| `near` | T | 2 | 2 | `P P` |
+| `far` | F | 2 | 1 | `W P` |
+
+### 12
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map12)
+
+# Turn down and deliver the red box to its outlined target.
+# Predict the check after turning: True for the near box, False for the far box.
+# Hint: check the new direction before choosing a push or a step.
+player.turn_right()
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+
+wait_quit()
+```
+
+| Layout | Decisions | Commands | Pushes | Action trace |
+| --- | --- | --- | --- | --- |
+| `near` | T | 3 | 2 | `R P P` |
+| `far` | F | 3 | 1 | `R W P` |
+
+### 13
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map13)
+
+# Turn left twice and deliver the blue box to its outlined target.
+# Predict the check after turning: True for the near box, False for the far box.
+# Hint: two left turns face the corridor; both branches leave one final push.
+for i in range(2):
+    player.turn_left()
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+
+wait_quit()
+```
+
+| Layout | Decisions | Commands | Pushes | Action trace |
+| --- | --- | --- | --- | --- |
+| `near` | T | 4 | 2 | `L L P P` |
+| `far` | F | 4 | 1 | `L L W P` |
+
+### 14
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map14)
+
+# Deliver the green box to the target in the upper side niche.
+# Predict the check: True for the near box, False for the lower box.
+# Hint: choose how far down to walk before approaching the box from below.
+if player.is_box_ahead():
+    player.turn_right()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+else:
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+    player.push()
+player.push()
+
+wait_quit()
+```
+
+| Layout | Decisions | Commands | Pushes | Action trace |
+| --- | --- | --- | --- | --- |
+| `near` | T | 6 | 1 | `R W L W L P` |
+| `lower` | F | 8 | 2 | `R W W L W L P P` |
+
+### 15
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map15)
+
+# Deliver the gray box to the target above the right end of the corridor.
+# Predict the check after the first step: True for left, False for aligned.
+# Hint: align the box before walking around it to push upward.
+player.move_forward()
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.turn_right()
+player.move_forward()
+player.turn_left()
+player.move_forward()
+player.turn_left()
+player.push()
+
+wait_quit()
+```
+
+| Layout | Decisions | Commands | Pushes | Action trace |
+| --- | --- | --- | --- | --- |
+| `left` | T | 8 | 2 | `W P R W L W L P` |
+| `aligned` | F | 8 | 1 | `W W R W L W L P` |
+
+### 16
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map16)
+
+# Deliver the brown box to its outlined target.
+# Predict the check: True for upper, False for left.
+# Hint: take the upper route for True and the left route for False.
+if player.is_box_ahead():
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.turn_right()
+    player.push()
+else:
+    player.turn_left()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+    player.push()
+
+wait_quit()
+```
+
+| Layout | Decisions | Commands | Pushes | Action trace |
+| --- | --- | --- | --- | --- |
+| `upper` | T | 6 | 1 | `L W R W R P` |
+| `left` | F | 7 | 1 | `L L W L W L P` |
+
+### 17
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map17)
+
+# Deliver the red and blue boxes to their matching outlined targets.
+# Predict both checks: 2_2 gives True/True; 2_3 gives True/False;
+# 3_2 gives False/True; 3_3 gives False/False.
+# Hint: check each corridor independently, then share the final push.
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+for i in range(2):
+    player.turn_left()
+for i in range(2):
+    player.move_forward()
+player.turn_left()
+for i in range(2):
+    player.move_forward()
+player.turn_left()
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+
+wait_quit()
+```
+
+| Layout | Decisions | Commands | Pushes | Action trace |
+| --- | --- | --- | --- | --- |
+| `2_2` | T, T | 12 | 4 | `P P L L W W L W W L P P` |
+| `2_3` | T, F | 12 | 3 | `P P L L W W L W W L W P` |
+| `3_2` | F, T | 12 | 3 | `W P L L W W L W W L P P` |
+| `3_3` | F, F | 12 | 2 | `W P L L W W L W W L W P` |
+
+### 18
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map18)
+
+# Deliver the red and blue boxes to their matching outlined targets.
+# Predict the check: matching gives True; wrong_color gives False.
+# Hint: leave a correctly placed box alone and choose the route by its target.
+if player.is_box_on_target_ahead():
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.push()
+else:
+    player.push()
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_right()
+    player.push()
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.turn_right()
+    player.push()
+
+wait_quit()
+```
+
+| Layout | Decisions | Commands | Pushes | Action trace |
+| --- | --- | --- | --- | --- |
+| `matching` | T | 8 | 1 | `R W W L W W L P` |
+| `wrong_color` | F | 17 | 3 | `P L W R W W R W W R P L W R W R P` |
+
+### 19
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map19)
+
+# Deliver the green and gray boxes to their matching outlined targets.
+# Predict the check: ordered gives True; swapped gives False.
+# Hint: use the nearest box's color to choose the route, then share the final push.
+if player.is_box_ahead('green'):
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.push()
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+else:
+    player.push()
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_right()
+    player.push()
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.turn_right()
+    player.push()
+player.push()
+
+wait_quit()
+```
+
+| Layout | Decisions | Commands | Pushes | Action trace |
+| --- | --- | --- | --- | --- |
+| `ordered` | T | 12 | 2 | `R W W L W W L P L W R P` |
+| `swapped` | F | 18 | 4 | `P L W R W W R W W R P L W R W R P P` |
+
+### 20
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map20)
+
+# Deliver the red box to the upper niche and the blue box to the lower niche.
+# Predict the checks: 3_2 -> True/True, 3_3 -> True/False,
+# 4_2 -> False/True, and 4_3 -> False/False.
+# Hint: approach the red box from below and the blue box from above.
+if player.is_box_ahead():
+    player.turn_right()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+else:
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+    player.push()
+player.push()
+player.turn_right()
+player.move_forward()
+player.turn_left()
+for i in range(2):
+    player.move_forward()
+player.turn_right()
+player.move_forward()
+player.turn_right()
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+
+wait_quit()
+```
+
+| Layout | Decisions | Commands | Pushes | Action trace |
+| --- | --- | --- | --- | --- |
+| `3_2` | T, T | 16 | 3 | `R W L W L P R W L W W R W R P P` |
+| `3_3` | T, F | 16 | 2 | `R W L W L P R W L W W R W R W P` |
+| `4_2` | F, T | 18 | 4 | `R W W L W L P P R W L W W R W R P P` |
+| `4_3` | F, F | 18 | 3 | `R W W L W L P P R W L W W R W R W P` |
+
+## Running and checking the new maps
+
+From the repository root with dependencies installed:
+
+```powershell
+.venv/Scripts/python.exe demo/codomir/conditions/map11.py
+```
+
+Close the window before the next demo. To replay, call `player.reset()` and execute the solving commands again. Headless checks from a checkout:
+
+```powershell
+$env:SDL_VIDEODRIVER = 'dummy'
+$env:SDL_AUDIODRIVER = 'dummy'
+.venv/Scripts/python.exe -m pytest tests/test_codomir_targets.py tests/test_targets_validator.py tests/test_targets_tmx.py -p no:cacheprovider --basetemp=artifacts/targets-lesson-check
+```
+
+Use a dedicated disposable `--basetemp` directory. Remove the SDL variables with `Remove-Item Env:SDL_VIDEODRIVER` and `Remove-Item Env:SDL_AUDIODRIVER` to see the window again. Tests require the checkout, not just the installed package.

@@ -224,6 +224,38 @@ TARGET_MAP = Path(__file__).parent / 'fixtures/codomir_targets.tmx'
 TILESET = TARGET_MAP.parents[2] / 'src/codomir/resources/sokoban/tiles.tsx'
 
 
+def test_switching_legacy_and_colored_series_clears_previous_targets():
+    check('''
+import codomir.quest as quest
+import pygamejr
+
+events = []
+player.on_complete = events.append
+for legacy in (maps.conditions.map1, maps.loop.map1, maps.nested_loops.map1,
+               maps.linear.map1, maps.conditions.map10):
+    for colored in (maps.conditions.map18, maps.sokoban.map3, maps.sokoban.map10):
+        set_map(colored)
+        scene = quest.quest_scene
+        assert scene.objective == 'boxes_on_targets' and scene.targets
+        assert not player.is_finished
+        old_boxes = tuple(scene.box_sprites.values())
+        expected = dict(scene.box_colors)
+        player.turn_right()
+        player.reset()
+        assert scene.box_colors == expected
+        assert player._direction == quest.Direction.RIGHT
+        set_map(legacy)
+        assert quest.quest_scene is not scene
+        assert pygamejr.get_current_scene() is quest.quest_scene
+        assert quest.quest_scene.objective != 'boxes_on_targets'
+        assert not quest.quest_scene.targets
+        assert not player.is_finished and not player.is_box_on_target_ahead()
+        assert all(box not in quest.quest_scene.get_sprite_list('boxes') for box in old_boxes)
+        pygamejr.next_frame()
+assert events == []
+''')
+
+
 def check(source):
     result = _run(f'TARGET_MAP = {str(TARGET_MAP.resolve())!r}\n' + source)
     assert result.returncode == 0, result.stdout + result.stderr

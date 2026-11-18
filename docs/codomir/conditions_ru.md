@@ -1,7 +1,7 @@
 # Условия: заметить ящик и выбрать действие
 
-Урок по условиям: десять карт `maps.conditions.map1`–`map10`.
-Цель каждой карты — довести **героя до монеты**. Ящики мешают пройти: их можно толкать.
+Урок состоит из двух частей: карты 1–10 ведут героя к монете, карты 11–20 знакомят с цветными целями. Первая часть использует `maps.conditions.map1`–`map10`.
+Цель каждой из первых десяти карт — довести **героя до монеты**. Ящики мешают пройти: их можно толкать.
 Расстановка ящиков после прохождения помогает проверить программу, но не является отдельной целью игры.
 
 Вы уже знакомы с последовательностью команд и циклом `for i in range(...)`.
@@ -1387,3 +1387,686 @@ SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy python -m pytest tests/test_codomir_
 правила подсчёта — в [описании манифеста](../../tests/fixtures/codomir_conditions.md).
 Исполняемые образцы находятся в [`demo/codomir/conditions/`](../../demo/codomir/conditions/).
 Подробности проверки серии и её результаты — в [отчёте проверки](conditions-verification.md).
+
+## Цветные цели: карты 11–20
+
+Вторая часть добавляет десять простых упражнений на `if/else`. Карты 1–10 выше по-прежнему ведут героя к монете; карты 11–20 расставляют цветные ящики по целям. Здесь один-два ящика и пути на 2–18 выполненных команд. Одна неизменная решающая часть проходит все заявленные расстановки. Условия выбирают по текущему миру, а не счётчику цикла. Простые постоянные `for` сокращают повторы; вложенные циклы и условия в эти упражнения не входят. Полезный `if` не обязан сокращать исходник. Для длинных головоломок есть отдельный [урок Sokoban](sokoban_ru.md).
+
+Обведённый тайл с маленьким ящиком — цель, не ромб и не монета. Для победы каждый ящик должен стоять на цели своего цвета, а все цели должны быть заполнены. Герою не нужно заканчивать на особой клетке. Вне своей цели ящик приглушённый, включая цель чужого цвета; на своей цели он яркий. Яркость меняет вид, но не цвет и не подвижность до общей победы. После снятия ящик снова приглушённый.
+
+`player.push()` сдвигает соседний ящик и героя на клетку. Толчок без ящика, в стену/границу или другой ящик приводит к проигрышу без изменения их логических позиций. Шаг в стену/границу или ящик тоже приводит к проигрышу. `player.reset()` восстанавливает выбранный старт, направление RIGHT, цвета и состояние завершения после части пути, проигрыша или победы. Начинается новый запуск; полностью решённый пользовательский старт сразу побеждает снова. `on_complete` получает один результат за запуск. Авторские карты не решены полностью на старте.
+
+### Проверяйте мир заново
+
+`player.is_box_ahead()` проверяет любой соседний ящик; `player.is_box_ahead("red")` — его цвет. `player.is_box_on_target_ahead()` даёт True только для соседнего ящика на цели своего цвета. Пустая цель, пустой пол и ящик чужого цвета дают False. Оба датчика чистые: без движения, поворота, толчка и изменения состояния. «Впереди» относится к текущему направлению. После поворота или толчка проверяйте заново: старый ответ описывает старое состояние. Старые ящики без цвета считаются коричневыми; на картах без целей проверка своей цели даёт False. Неподдерживаемая строка цвета вызывает `ValueError`.
+
+Ветвь может содержать несколько прямых команд, например обход ящика перед толчком. Предскажите оба пути на бумаге и выберите датчиком. На картах 17 и 20 два решения независимы: проверьте T/T, T/F, F/T и F/F, а не только две одинаковые пары.
+
+Координаты `(x,y)` от 0 до 7: x вправо, y вниз. Клетка 64 пикселя, окно 512×512. В геометрии `#` — стена, `.` — пол, `>` — Spawn с начальным направлением RIGHT. Ящики и цели — отдельные слои: таблицы задают все цветные позиции, включая цели под ящиками или героем. Цвета в API: `brown` — коричневый, `red` — красный, `blue` — синий, `green` — зелёный, `gray` — серый.
+
+## Каталог упражнений
+
+### 11. Толкнуть или шагнуть
+
+**Задание:** Выберите толчок или шаг, затем выполните общий последний толчок.
+
+**Подсказка:** Проверьте соседнюю клетку перед первым действием.
+
+```text
+########
+########
+########
+#>...###
+########
+########
+########
+########
+```
+
+**Цели (все расстановки):** brown (4,3).
+
+| Расстановка | Начальные ящики |
+| --- | --- |
+| `near` | brown (2,3) |
+| `far` | brown (3,3) |
+
+[Демо для запуска](../../demo/codomir/conditions/map11.py).
+
+### 12. Проверить после поворота
+
+**Задание:** Поверните вниз и доставьте красный одной программой для обеих позиций.
+
+**Подсказка:** Читайте датчик после поворота.
+
+```text
+########
+########
+##>#####
+##.#####
+##.#####
+##.#####
+########
+########
+```
+
+**Цели (все расстановки):** red (2,5).
+
+| Расстановка | Начальные ящики |
+| --- | --- |
+| `near` | red (2,3) |
+| `far` | red (2,4) |
+
+[Демо для запуска](../../demo/codomir/conditions/map12.py).
+
+### 13. Доставка влево
+
+**Задание:** Развернитесь и выберите первое действие на пути влево.
+
+**Подсказка:** Два левых поворота меняют направление, но не позицию.
+
+```text
+########
+########
+########
+#...>###
+########
+########
+########
+########
+```
+
+**Цели (все расстановки):** blue (1,3).
+
+| Расстановка | Начальные ящики |
+| --- | --- |
+| `near` | blue (3,3) |
+| `far` | blue (2,3) |
+
+[Демо для запуска](../../demo/codomir/conditions/map13.py).
+
+### 14. Глубина бокового подхода
+
+**Задание:** Выберите глубину обхода вниз, чтобы подойти к зелёному снизу.
+
+**Подсказка:** В одной ветви нужен дополнительный шаг вниз и толчок вверх.
+
+```text
+########
+########
+###.####
+##>.####
+##..####
+##..####
+########
+########
+```
+
+**Цели (все расстановки):** green (3,2).
+
+| Расстановка | Начальные ящики |
+| --- | --- |
+| `near` | green (3,3) |
+| `lower` | green (3,4) |
+
+[Демо для запуска](../../demo/codomir/conditions/map14.py).
+
+### 15. Выровнять и завернуть
+
+**Задание:** Выровняйте серый в правом столбце и доставьте вверх.
+
+**Подсказка:** Первый шаг общий; проверяйте клетку после него.
+
+```text
+########
+########
+####.###
+#>...###
+###..###
+########
+########
+########
+```
+
+**Цели (все расстановки):** gray (4,2).
+
+| Расстановка | Начальные ящики |
+| --- | --- |
+| `left` | gray (3,3) |
+| `aligned` | gray (4,3) |
+
+[Демо для запуска](../../demo/codomir/conditions/map15.py).
+
+### 16. Выбрать сторону подхода
+
+**Задание:** Выберите путь к нужной стороне коричневого ящика.
+
+**Подсказка:** Расстановки требуют подходов с разных сторон.
+
+```text
+########
+##..####
+#.>.####
+#...####
+########
+########
+########
+########
+```
+
+**Цели (все расстановки):** brown (3,3).
+
+| Расстановка | Начальные ящики |
+| --- | --- |
+| `upper` | brown (3,2) |
+| `left` | brown (2,3) |
+
+[Демо для запуска](../../demo/codomir/conditions/map16.py).
+
+### 17. Две независимые проверки
+
+**Задание:** Доставьте красный и синий в отдельных коридорах с двумя независимыми проверками.
+
+**Подсказка:** Позиция второго ящика не зависит от первого.
+
+```text
+########
+########
+#>...###
+#.######
+#....###
+########
+########
+########
+```
+
+**Цели (все расстановки):** red (4,2); blue (4,4).
+
+| Расстановка | Начальные ящики |
+| --- | --- |
+| `2_2` | red (2,2); blue (2,4) |
+| `2_3` | red (2,2); blue (3,4) |
+| `3_2` | red (3,2); blue (2,4) |
+| `3_3` | red (3,2); blue (3,4) |
+
+[Демо для запуска](../../demo/codomir/conditions/map17.py).
+
+### 18. На своей ли цели
+
+**Задание:** Оставьте правильно стоящий красный или переставьте перепутанные цвета.
+
+**Подсказка:** Ящик на цели не обязательно стоит на своей цели.
+
+```text
+########
+########
+###...##
+##>...##
+##....##
+##...###
+########
+########
+```
+
+**Цели (все расстановки):** red (3,3); blue (4,3).
+
+| Расстановка | Начальные ящики |
+| --- | --- |
+| `matching` | red (3,3); blue (4,4) |
+| `wrong_color` | blue (3,3); red (4,4) |
+
+[Демо для запуска](../../demo/codomir/conditions/map18.py).
+
+### 19. Маршрут по цвету
+
+**Задание:** Выберите маршрут по цвету впереди и заполните обе цели.
+
+**Подсказка:** В обеих расстановках впереди есть ящик; спросите именно о зелёном.
+
+```text
+########
+########
+###...##
+##>...##
+##....##
+##...###
+########
+########
+```
+
+**Цели (все расстановки):** green (3,2); gray (4,3).
+
+| Расстановка | Начальные ящики |
+| --- | --- |
+| `ordered` | green (3,3); gray (4,4) |
+| `swapped` | gray (3,3); green (4,4) |
+
+[Демо для запуска](../../demo/codomir/conditions/map19.py).
+
+### 20. Две противоположные ниши
+
+**Задание:** Доставьте красный вверх, синий вниз, проверяя каждый подход отдельно.
+
+**Подсказка:** После первой доставки перейдите к верхней стороне синего.
+
+```text
+########
+####..##
+###...##
+##>...##
+##..#.##
+##..####
+########
+########
+```
+
+**Цели (все расстановки):** red (3,2); blue (5,4).
+
+| Расстановка | Начальные ящики |
+| --- | --- |
+| `3_2` | red (3,3); blue (5,2) |
+| `3_3` | red (3,3); blue (5,3) |
+| `4_2` | red (3,4); blue (5,2) |
+| `4_3` | red (3,4); blue (5,3) |
+
+[Демо для запуска](../../demo/codomir/conditions/map20.py).
+
+### Расстановки преподавателя из checkout
+
+Экспортируйте любое имя из каталога (`main` также обозначает базовую расстановку):
+
+```powershell
+.venv/Scripts/python.exe -m tests.targets_validator --series conditions --map 11 --variant far --output artifacts/map11-far.tmx
+```
+
+В копии демо замените только строку `set_map(...)`, затем выполните ту же решающую часть:
+
+```python
+set_map("artifacts/map11-far.tmx")
+```
+
+Запускайте из корня репозитория. Геометрия, цели, Spawn и решающие команды одинаковы; меняются только начальные ящики. CLI — учебный инструмент checkout, не API wheel. Неизвестное имя — ошибка.
+
+### Вопросы и домашнее задание
+
+Почему пустая цель даёт False? Почему ответ датчика меняется после поворота? Отличите на карте 18 яркий красный от синего на красной цели. Дома предскажите обе проверки для четырёх расстановок карты 20, запустите неизменную программу и сравните трассы. Объясните неудачный толчок и покажите reset после проигрыша.
+
+## Решения и трассы для преподавателя
+
+Оставьте этот раздел закрытым, пока ученики решают каталог. Каждая программа — полное публичное демо. `wait_quit()` оставляет окно открытым. T/F — ответы датчиков по порядку; W — шаг, P — толчок, L/R — поворот влево/вправо. Выполненные команды считают только W/P/L/R. Строки исходника и заголовки циклов — другая метрика: цикл выполняет строку много раз. Датчики ничего не перемещают. Трассы сверяются с настоящим движком; см. [отчёт проверки](colored-targets-verification.md).
+
+### 11
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map11)
+
+# Deliver the brown box to its outlined target.
+# Predict the first check: True for the near box, False for the far box.
+# Hint: both branches leave one final push to the same target.
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+
+wait_quit()
+```
+
+| Расстановка | Проверки | Команд | Толчков | Трасса действий |
+| --- | --- | --- | --- | --- |
+| `near` | T | 2 | 2 | `P P` |
+| `far` | F | 2 | 1 | `W P` |
+
+### 12
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map12)
+
+# Turn down and deliver the red box to its outlined target.
+# Predict the check after turning: True for the near box, False for the far box.
+# Hint: check the new direction before choosing a push or a step.
+player.turn_right()
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+
+wait_quit()
+```
+
+| Расстановка | Проверки | Команд | Толчков | Трасса действий |
+| --- | --- | --- | --- | --- |
+| `near` | T | 3 | 2 | `R P P` |
+| `far` | F | 3 | 1 | `R W P` |
+
+### 13
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map13)
+
+# Turn left twice and deliver the blue box to its outlined target.
+# Predict the check after turning: True for the near box, False for the far box.
+# Hint: two left turns face the corridor; both branches leave one final push.
+for i in range(2):
+    player.turn_left()
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+
+wait_quit()
+```
+
+| Расстановка | Проверки | Команд | Толчков | Трасса действий |
+| --- | --- | --- | --- | --- |
+| `near` | T | 4 | 2 | `L L P P` |
+| `far` | F | 4 | 1 | `L L W P` |
+
+### 14
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map14)
+
+# Deliver the green box to the target in the upper side niche.
+# Predict the check: True for the near box, False for the lower box.
+# Hint: choose how far down to walk before approaching the box from below.
+if player.is_box_ahead():
+    player.turn_right()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+else:
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+    player.push()
+player.push()
+
+wait_quit()
+```
+
+| Расстановка | Проверки | Команд | Толчков | Трасса действий |
+| --- | --- | --- | --- | --- |
+| `near` | T | 6 | 1 | `R W L W L P` |
+| `lower` | F | 8 | 2 | `R W W L W L P P` |
+
+### 15
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map15)
+
+# Deliver the gray box to the target above the right end of the corridor.
+# Predict the check after the first step: True for left, False for aligned.
+# Hint: align the box before walking around it to push upward.
+player.move_forward()
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.turn_right()
+player.move_forward()
+player.turn_left()
+player.move_forward()
+player.turn_left()
+player.push()
+
+wait_quit()
+```
+
+| Расстановка | Проверки | Команд | Толчков | Трасса действий |
+| --- | --- | --- | --- | --- |
+| `left` | T | 8 | 2 | `W P R W L W L P` |
+| `aligned` | F | 8 | 1 | `W W R W L W L P` |
+
+### 16
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map16)
+
+# Deliver the brown box to its outlined target.
+# Predict the check: True for upper, False for left.
+# Hint: take the upper route for True and the left route for False.
+if player.is_box_ahead():
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.turn_right()
+    player.push()
+else:
+    player.turn_left()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+    player.push()
+
+wait_quit()
+```
+
+| Расстановка | Проверки | Команд | Толчков | Трасса действий |
+| --- | --- | --- | --- | --- |
+| `upper` | T | 6 | 1 | `L W R W R P` |
+| `left` | F | 7 | 1 | `L L W L W L P` |
+
+### 17
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map17)
+
+# Deliver the red and blue boxes to their matching outlined targets.
+# Predict both checks: 2_2 gives True/True; 2_3 gives True/False;
+# 3_2 gives False/True; 3_3 gives False/False.
+# Hint: check each corridor independently, then share the final push.
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+for i in range(2):
+    player.turn_left()
+for i in range(2):
+    player.move_forward()
+player.turn_left()
+for i in range(2):
+    player.move_forward()
+player.turn_left()
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+
+wait_quit()
+```
+
+| Расстановка | Проверки | Команд | Толчков | Трасса действий |
+| --- | --- | --- | --- | --- |
+| `2_2` | T, T | 12 | 4 | `P P L L W W L W W L P P` |
+| `2_3` | T, F | 12 | 3 | `P P L L W W L W W L W P` |
+| `3_2` | F, T | 12 | 3 | `W P L L W W L W W L P P` |
+| `3_3` | F, F | 12 | 2 | `W P L L W W L W W L W P` |
+
+### 18
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map18)
+
+# Deliver the red and blue boxes to their matching outlined targets.
+# Predict the check: matching gives True; wrong_color gives False.
+# Hint: leave a correctly placed box alone and choose the route by its target.
+if player.is_box_on_target_ahead():
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.push()
+else:
+    player.push()
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_right()
+    player.push()
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.turn_right()
+    player.push()
+
+wait_quit()
+```
+
+| Расстановка | Проверки | Команд | Толчков | Трасса действий |
+| --- | --- | --- | --- | --- |
+| `matching` | T | 8 | 1 | `R W W L W W L P` |
+| `wrong_color` | F | 17 | 3 | `P L W R W W R W W R P L W R W R P` |
+
+### 19
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map19)
+
+# Deliver the green and gray boxes to their matching outlined targets.
+# Predict the check: ordered gives True; swapped gives False.
+# Hint: use the nearest box's color to choose the route, then share the final push.
+if player.is_box_ahead('green'):
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.push()
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+else:
+    player.push()
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_right()
+    player.push()
+    player.turn_left()
+    player.move_forward()
+    player.turn_right()
+    player.move_forward()
+    player.turn_right()
+    player.push()
+player.push()
+
+wait_quit()
+```
+
+| Расстановка | Проверки | Команд | Толчков | Трасса действий |
+| --- | --- | --- | --- | --- |
+| `ordered` | T | 12 | 2 | `R W W L W W L P L W R P` |
+| `swapped` | F | 18 | 4 | `P L W R W W R W W R P L W R W R P P` |
+
+### 20
+
+```python
+from codomir import player, set_map, maps, wait_quit
+
+set_map(maps.conditions.map20)
+
+# Deliver the red box to the upper niche and the blue box to the lower niche.
+# Predict the checks: 3_2 -> True/True, 3_3 -> True/False,
+# 4_2 -> False/True, and 4_3 -> False/False.
+# Hint: approach the red box from below and the blue box from above.
+if player.is_box_ahead():
+    player.turn_right()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+else:
+    player.turn_right()
+    player.move_forward()
+    player.move_forward()
+    player.turn_left()
+    player.move_forward()
+    player.turn_left()
+    player.push()
+player.push()
+player.turn_right()
+player.move_forward()
+player.turn_left()
+for i in range(2):
+    player.move_forward()
+player.turn_right()
+player.move_forward()
+player.turn_right()
+if player.is_box_ahead():
+    player.push()
+else:
+    player.move_forward()
+player.push()
+
+wait_quit()
+```
+
+| Расстановка | Проверки | Команд | Толчков | Трасса действий |
+| --- | --- | --- | --- | --- |
+| `3_2` | T, T | 16 | 3 | `R W L W L P R W L W W R W R P P` |
+| `3_3` | T, F | 16 | 2 | `R W L W L P R W L W W R W R W P` |
+| `4_2` | F, T | 18 | 4 | `R W W L W L P P R W L W W R W R P P` |
+| `4_3` | F, F | 18 | 3 | `R W W L W L P P R W L W W R W R W P` |
+
+## Запуск и проверка новых карт
+
+Из корня репозитория с установленными зависимостями:
+
+```powershell
+.venv/Scripts/python.exe demo/codomir/conditions/map11.py
+```
+
+Закройте окно перед следующим демо. Для повтора вызовите `player.reset()` и снова выполните решающие команды. Проверка без окна из checkout:
+
+```powershell
+$env:SDL_VIDEODRIVER = 'dummy'
+$env:SDL_AUDIODRIVER = 'dummy'
+.venv/Scripts/python.exe -m pytest tests/test_codomir_targets.py tests/test_targets_validator.py tests/test_targets_tmx.py -p no:cacheprovider --basetemp=artifacts/targets-lesson-check
+```
+
+Для `--basetemp` используйте отдельную временную папку без нужных файлов. Удалите переменные командами `Remove-Item Env:SDL_VIDEODRIVER` и `Remove-Item Env:SDL_AUDIODRIVER`, чтобы снова видеть окно. Для тестов нужен checkout, не только установленный пакет.
