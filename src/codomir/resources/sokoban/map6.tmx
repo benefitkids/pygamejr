@@ -1,0 +1,71 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<map version="1.10" tiledversion="1.11.2" orientation="orthogonal" renderorder="right-down" width="8" height="8" tilewidth="64" tileheight="64" infinite="0" nextlayerid="7" nextobjectid="1">
+  <properties>
+    <property name="character_bottom" value="[[0, 5], [1, 5], [2, 5]]" />
+    <property name="character_left" value="[[3, 7], [4, 7], [5, 7]]" />
+    <property name="character_right" value="[[0, 7], [1, 7], [2, 7]]" />
+    <property name="character_top" value="[[3, 5], [4, 5], [5, 5]]" />
+    <property name="objective" value="boxes_on_targets" />
+  </properties>
+  <tileset firstgid="101" source="tiles.tsx" />
+  <layer id="4" name="background" width="8" height="8">
+    <data encoding="csv">
+189,189,189,189,189,189,189,189,
+189,189,189,189,189,189,189,189,
+189,189,189,189,189,189,189,189,
+189,189,189,189,189,189,189,189,
+189,189,189,189,189,189,189,189,
+189,189,189,189,189,189,189,189,
+189,189,189,189,189,189,189,189,
+189,189,189,189,189,189,189,189
+</data>
+  </layer>
+  <layer id="1" name="walls" width="8" height="8">
+    <data encoding="csv">
+102,102,102,102,102,102,102,102,
+102,0,0,0,0,0,0,102,
+102,0,0,0,0,0,0,102,
+102,0,0,102,102,0,0,102,
+102,0,0,102,102,0,0,102,
+102,0,0,0,0,0,0,102,
+102,0,0,0,0,0,0,102,
+102,102,102,102,102,102,102,102
+</data>
+  </layer>
+  <layer id="3" name="objects" width="8" height="8">
+    <data encoding="csv">
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,
+0,0,0,0,140,0,0,0,
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0
+</data>
+  </layer>
+  <layer id="6" name="targets" width="8" height="8">
+    <data encoding="csv">
+0,0,0,0,0,0,0,0,
+0,0,142,0,0,0,0,0,
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,143,0,
+0,0,0,0,0,0,0,0,
+0,0,144,0,0,0,0,0,
+0,0,0,0,0,0,0,0
+</data>
+  </layer>
+  <layer id="5" name="boxes" width="8" height="8">
+    <data encoding="csv">
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,
+0,0,0,116,0,0,0,0,
+0,0,0,0,0,117,0,0,
+0,0,118,0,0,0,0,0,
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0,
+0,0,0,0,0,0,0,0
+</data>
+  </layer>
+</map>

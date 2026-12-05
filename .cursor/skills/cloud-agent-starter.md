@@ -168,6 +168,11 @@ assert tm.get_layer_sprites("walls"), "walls layer missing"
 
 Typical changes: `Player` movement, win/lose logic, `set_map`, character animation.
 
+For an already solved custom target map, register `player.on_complete` before
+`set_map()`: completion happens during that call and again on each `reset()`.
+PyTMX may omit unused tile images. Load bright Box textures by local tile ID
+from their owning tileset rather than relying on a loaded GID.
+
 The `player` singleton is created on import. Movement methods (`move_forward`, `turn_left`, `turn_right`) **block** while the tile animation runs (60 frames per tile). Always run headless with `SDL_VIDEODRIVER=dummy` so the animation does not require a display.
 
 **Important:** `_animate_win` runs ~10 s of frames after a win and `_animate_game_over` runs a multi-second shake. For fast assertions, monkey-patch them to no-ops before triggering the end state:
@@ -258,6 +263,7 @@ python -c "import pygamejr, codomir; print(pygamejr.__file__); print(codomir.__f
 - **`codomir` overrides window size.** Don't try to set `PYGAMEJR_WINDOW_WIDTH` for a `codomir` test — it will be replaced by `512`.
 - **Movement methods block.** `player.move_forward()` runs ~60 frames of animation and is single-threaded. A four-step movement sequence takes a few seconds even headless.
 - **Fast solution checks:** in subprocess tests, `pygamejr.every_frame = lambda count: iter([0] * count)` preserves all 64 movement updates without frame delays (see `tests/test_codomir.py`). Stub `pygamejr.next_frame` and `codomir.wait_quit` as well when executing demo solutions; keep real rendering for screenshot checks.
+- **Colored-target evidence:** `python -m tests.verify_targets --output artifacts/targets-check` runs all 34 layouts in fresh processes with real drawing, recording command/state traces and start/push/win/reset frames. Add `--site PATH --base-only` to check all 20 demos against a pip `--target` wheel installation with editable `.pth` hooks disabled. `player.reset()` recreates box sprites, so rebuild any sprite-to-box identity mapping after reset (see `src/codomir/quest.py`).
 - **Win/game-over animations are slow.** `_animate_win` runs ~10 s of frames; `_animate_game_over` runs a multi-second shake. In tests, monkey-patch `player._animate_win = lambda: None` and `player._animate_game_over = lambda dx, dy: None` before triggering them.
 - **`timeout 124` ≠ failure** for any script that ends with `wait_quit()` or contains an unbounded `every_frame()` loop. Check actual output / saved artifact instead of exit code.
 - **Bounded frame counts are currently off by one.** `every_frame(frame_count=N)` runs `N + 1` iterations for positive `N` (see `src/pygamejr/base.py`). It still bounds smoke checks, but do not assume exactly `N` updates in assertions.
