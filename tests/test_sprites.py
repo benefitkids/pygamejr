@@ -96,6 +96,55 @@ def test_image_sprite_crop_alpha_trims_transparent_border(isolated_scene):
     assert sprite.image.get_size() == (6, 8)
 
 
+def test_image_sprite_scale_uses_original_size_and_preserves_center(isolated_scene):
+    surface = pygame.Surface((20, 12), pygame.SRCALPHA)
+    surface.fill("white")
+    sprite = pygamejr.ImageSprite(image=surface)
+    sprite.rect.center = (123, 456)
+
+    assert sprite.scale == 1
+    sprite.scale = 0.5
+    assert sprite.rect.size == sprite.mask.get_size() == (10, 6)
+    sprite.scale += 1
+    assert sprite.scale == 1.5
+    assert sprite.rect.size == sprite.mask.get_size() == (30, 18)
+    sprite.rotate(90)
+    assert sprite.rect.size == sprite.mask.get_size() == (18, 30)
+    assert sprite.rect.center == (123, 456)
+
+    sprite.set_image(image=surface)
+    assert sprite.scale == 1
+    assert sprite.rect.size == (12, 20)
+    assert sprite.rect.center == (123, 456)
+
+
+@pytest.mark.parametrize("factor", [0, -1, 0.01, math.inf, math.nan])
+def test_image_sprite_rejects_invalid_scale_without_changing_size(isolated_scene, factor):
+    surface = pygame.Surface((20, 12))
+    sprite = pygamejr.ImageSprite(image=surface)
+
+    with pytest.raises(ValueError):
+        sprite.scale = factor
+
+    assert sprite.scale == 1
+    assert sprite.rect.size == (20, 12)
+
+
+@pytest.mark.parametrize("depth", [8, 16])
+def test_image_sprite_scales_lower_depth_surfaces_with_colorkey(isolated_scene, depth):
+    surface = pygame.Surface((20, 12), depth=depth)
+    surface.fill("black")
+    surface.fill("white", (0, 0, 10, 12))
+    surface.set_colorkey("black")
+    sprite = pygamejr.ImageSprite(image=surface, crop_alpha=False)
+
+    sprite.scale = 0.5
+
+    assert sprite.rect.size == (10, 6)
+    assert sprite.image.get_bitsize() == depth
+    assert sprite.mask.count() == 30
+
+
 def test_base_sprite_visibility_toggle(isolated_scene):
     sprite = pygamejr.RectSprite(width=10, height=10)
     assert sprite.is_visible is True

@@ -1,3 +1,4 @@
+import math
 import pathlib
 import pygame
 from .base import BaseSprite
@@ -44,10 +45,12 @@ class ImageSprite(BaseSprite):
             *args):
         super().__init__(sprite_angle, scene=scene, *args)
         self._original_image = _make_original_surface(filename, image, crop_alpha)
+        self._scaled_image = self._original_image
+        self._scale = 1.0
         self._sync_display_image(preserve_center=False)
 
     def _sync_display_image(self, preserve_center: bool):
-        self.image = pygame.transform.rotate(self._original_image, self._angle)
+        self.image = pygame.transform.rotate(self._scaled_image, self._angle)
         if preserve_center:
             self.rect = self.image.get_frect(center=self.rect.center)
         else:
@@ -60,10 +63,31 @@ class ImageSprite(BaseSprite):
             image: pygame.Surface = None,
             crop_alpha: bool = True):
         """
-        Replace the sprite texture. Preserves rect center and applies current rotation.
+        Replace the sprite texture, resetting the scale and keeping its center and rotation.
         Pass either filename or image, the same as for the constructor.
         """
         self._original_image = _make_original_surface(filename, image, crop_alpha)
+        self._scaled_image = self._original_image
+        self._scale = 1.0
+        self._sync_display_image(preserve_center=True)
+
+    @property
+    def scale(self) -> float:
+        """Scale relative to the original image. Setting it keeps the center and rotation."""
+        return self._scale
+
+    @scale.setter
+    def scale(self, factor: float) -> None:
+        width, height = self._original_image.get_size()
+        if not math.isfinite(factor) or width * factor < 1 or height * factor < 1:
+            raise ValueError("Scale factor must be finite and produce an image at least one pixel wide and high")
+        if factor == 1:
+            self._scaled_image = self._original_image
+        elif self._original_image.get_bitsize() < 24:
+            self._scaled_image = pygame.transform.scale_by(self._original_image, factor)
+        else:
+            self._scaled_image = pygame.transform.smoothscale_by(self._original_image, factor)
+        self._scale = factor
         self._sync_display_image(preserve_center=True)
 
     def rotate(self, angle: float):
